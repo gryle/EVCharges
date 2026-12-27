@@ -1,10 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
-import { listCharges, saveCharge, type Charge } from './api'
+import { deleteCharge, listCharges, listOptions, saveCharge, type Charge } from './api'
 
-vi.mock('./api')
+vi.mock('./api', { spy: true })
 
 const charge: Charge = {
   id: 7,
@@ -17,7 +17,15 @@ const charge: Charge = {
 }
 
 beforeEach(() => {
-  vi.mocked(listCharges).mockResolvedValue([])
+  vi.mocked(listCharges).mockResolvedValue({ items: [], total: 0 })
+  vi.mocked(listOptions).mockResolvedValue({
+    months: ['2026-12'],
+    locations: ['Lisboa'],
+    networks: ['Mobi.e'],
+    ceme_cards: ['Cartão A'],
+  })
+  vi.mocked(deleteCharge).mockResolvedValue()
+  Element.prototype.scrollIntoView = vi.fn()
   vi.mocked(saveCharge).mockResolvedValue()
 })
 
@@ -61,7 +69,7 @@ test('drops the CEME card when the network is not Mobi.e', async () => {
 })
 
 test('edits an existing charge', async () => {
-  vi.mocked(listCharges).mockResolvedValue([charge])
+  vi.mocked(listCharges).mockResolvedValue({ items: [charge], total: 1 })
   render(<App />)
   await userEvent.click(await screen.findByRole('button', { name: 'Editar' }))
   await userEvent.clear(screen.getByLabelText('Custo (€)'))
@@ -80,4 +88,45 @@ test('keeps what was typed when saving fails', async () => {
 
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/guardar/))
   expect(screen.getByLabelText<HTMLInputElement>('kWh').value).toBe('32,45')
+})
+
+const NO_FILTERS = { month: '', location: '', network: '', ceme_card: '' }
+
+test('moves between pages and goes back to the first one when filtering', async () => {
+  vi.mocked(listCharges).mockResolvedValue({ items: [charge], total: 120 })
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Seguinte' }))
+  expect(listCharges).toHaveBeenLastCalledWith(NO_FILTERS, 50)
+  await screen.findByText('Página 2 de 3')
+
+  await userEvent.selectOptions(screen.getByLabelText('Filtrar por mês'), '12/2026')
+  expect(listCharges).toHaveBeenLastCalledWith({ ...NO_FILTERS, month: '2026-12' }, 0)
+})
+
+test('steps back when the last page becomes empty', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(listCharges).mockResolvedValue({ items: [charge], total: 51 })
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Seguinte' }))
+  await screen.findByText('Página 2 de 2')
+
+  vi.mocked(listCharges).mockImplementation(async (_, offset) =>
+    offset === 0 ? { items: [charge], total: 50 } : { items: [], total: 50 },
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+  await waitFor(() => expect(listCharges).toHaveBeenLastCalledWith(NO_FILTERS, 0))
+})
+
+test('ignores a slow answer to an earlier query', async () => {
+  let answerFirst!: (page: { items: Charge[]; total: number }) => void
+  vi.mocked(listCharges)
+    .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+    .mockResolvedValue({ items: [{ ...charge, location: 'Porto' }], total: 1 })
+  render(<App />)
+  await screen.findByRole('option', { name: '12/2026' })
+  await userEvent.selectOptions(screen.getByLabelText('Filtrar por mês'), '12/2026')
+  await screen.findByText('Porto')
+
+  await act(async () => answerFirst({ items: [{ ...charge, location: 'Faro' }], total: 1 }))
+  expect(screen.queryByText('Faro')).toBeNull()
 })
