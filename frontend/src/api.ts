@@ -40,10 +40,9 @@ export interface MonthStats {
 export interface BudgetStatus {
   ceme_card: string
   monthly_amount: string
-  carried_over: string
+  carried_over: string // negative after a month that exceeded the budget
   spent: string
-  remaining: string
-  exceeded: string
+  remaining: string // negative when exceeded
 }
 
 export interface Stats {

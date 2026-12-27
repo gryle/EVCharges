@@ -171,9 +171,9 @@ function BudgetForm({ cards, editing, onSave, onCancel }: FormProps) {
         ))}
       </datalist>
       <p className="hint">
-        O valor renova todos os meses e o que sobra transita para o mês seguinte. Para mudar o
-        valor sem alterar os meses anteriores, cria um novo plafond para o mesmo cartão a partir
-        do mês da mudança.
+        O valor renova todos os meses. O que sobra transita para o mês seguinte e o que exceder é
+        descontado. Para mudar o valor sem alterar os meses anteriores, cria um novo plafond para
+        o mesmo cartão a partir do mês da mudança.
       </p>
       <div className="actions">
         <button className="primary" disabled={saving}>

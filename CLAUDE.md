@@ -45,7 +45,7 @@ as dependências.
 - A rede é texto livre com sugestões. Todas as grafias de Mobi.e são guardadas como `Mobi.e`; a
   comparação está em `canonical_network` (backend) e `isMobie` (frontend) e tem de ser igual.
 - O plafond é do cartão CEME: cada registo vale desde o seu mês até ao registo seguinte do mesmo
-  cartão. O que sobra num mês transita para o seguinte; o que excede não é descontado.
+  cartão. O que sobra num mês transita para o seguinte; o que excede é descontado nele.
 - Os saldos calculam-se sempre a partir dos carregamentos, nunca se guardam. Contam todos os
   carregamentos do cartão, mesmo com o dashboard filtrado por local.
 - kWh e custo são `Decimal`/`NUMERIC`, nunca `float`, e viajam em JSON como texto.

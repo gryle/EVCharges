@@ -117,14 +117,17 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
                 <div className="details">
                   <strong>{budget.ceme_card}</strong>
                   <span>
-                    {formatCost(budget.monthly_amount)} do mês + {formatCost(budget.carried_over)}{' '}
-                    transitados − {formatCost(budget.spent)} gastos
+                    {formatCost(budget.monthly_amount)} do mês{' '}
+                    {Number(budget.carried_over) < 0
+                      ? `− ${formatCost(budget.carried_over.slice(1))} de excesso anterior`
+                      : `+ ${formatCost(budget.carried_over)} transitados`}{' '}
+                    − {formatCost(budget.spent)} gastos
                   </span>
                 </div>
                 <div className="amounts">
                   <strong>{formatCost(budget.remaining)}</strong>
-                  {Number(budget.exceeded) > 0 ? (
-                    <span className="error">Excedido em {formatCost(budget.exceeded)}</span>
+                  {Number(budget.remaining) < 0 ? (
+                    <span className="error">a descontar no mês seguinte</span>
                   ) : (
                     <span>por gastar</span>
                   )}

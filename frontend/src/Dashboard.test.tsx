@@ -14,7 +14,7 @@ const stats: Stats = {
       kwh: '50.500',
       cost: '65.00',
       cost_per_kwh: '1.2871',
-      budget_remaining: '0.00',
+      budget_remaining: '-35.00',
     },
     { month: '2026-11', kwh: '0.000', cost: '0.00', cost_per_kwh: null, budget_remaining: null },
   ],
@@ -23,10 +23,9 @@ const stats: Stats = {
     {
       ceme_card: 'Cartão A',
       monthly_amount: '40.00',
-      carried_over: '10.00',
+      carried_over: '-10.00',
       spent: '65.00',
-      remaining: '0.00',
-      exceeded: '15.00',
+      remaining: '-35.00',
     },
   ],
 }
@@ -54,10 +53,11 @@ test('shows the metrics of the month', async () => {
 
   expect(tile('kWh')).toBe('50,5')
   expect(tile('Custo')).toMatch(/^65,00\s€$/)
-  expect(tile('Plafond remanescente')).toMatch(/^0,00\s€$/)
+  expect(tile('Plafond remanescente')).toMatch(/^-35,00\s€$/)
   expect(tile('Custo/kWh no mês')).toBe('1,287 €')
   expect(tile('Custo/kWh desde sempre')).toBe('0,448 €')
-  expect(screen.getByText(/Excedido em 15,00/)).toBeTruthy()
+  expect(screen.getByText(/− 10,00\s€ de excesso anterior/)).toBeTruthy()
+  expect(screen.getByText('a descontar no mês seguinte')).toBeTruthy()
 
   const november = screen.getByRole('row', { name: /nov.* 2026/ })
   expect(within(november).getAllByText('—')).toHaveLength(2)

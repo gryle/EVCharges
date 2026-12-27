@@ -112,10 +112,9 @@ class MonthStats(BaseModel):
 class BudgetStatus(BaseModel):
     ceme_card: str
     monthly_amount: Decimal
-    carried_over: Decimal
+    carried_over: Decimal  # negative after a month that exceeded the budget
     spent: Decimal
-    remaining: Decimal
-    exceeded: Decimal
+    remaining: Decimal  # negative when exceeded
 
 
 class Stats(BaseModel):

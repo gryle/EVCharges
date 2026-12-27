@@ -96,18 +96,18 @@ def test_unspent_budget_carries_over(client):
             "carried_over": "80.00",
             "spent": "100.00",
             "remaining": "30.00",
-            "exceeded": "0.00",
         }
     ]
 
 
-def test_overspending_does_not_carry_over(client):
-    add_budget(client, "2026-11", "50.00")
-    add_charge(client, "2026-11-10", "65.00")
+def test_overspending_is_deducted_from_the_following_months(client):
+    add_budget(client, "2026-10", "50.00")
+    add_charge(client, "2026-10-10", "115.00")
+    add_charge(client, "2026-12-10", "5.00")
 
-    november = get_stats(client, "2026-11")["budgets"][0]
-    assert (november["remaining"], november["exceeded"]) == ("0.00", "15.00")
-    assert remaining(get_stats(client, "2026-12"))["2026-12"] == "50.00"
+    stats = get_stats(client, "2026-12")
+    assert remaining(stats) == {"2026-10": "-65.00", "2026-11": "-15.00", "2026-12": "30.00"}
+    assert stats["budgets"][0]["carried_over"] == "-15.00"
 
 
 def test_changing_the_amount_keeps_past_months(client):
@@ -128,16 +128,16 @@ def test_carries_over_across_more_than_the_months_shown(client):
 def test_budgets_add_up_and_follow_the_card_and_network_filters(client):
     add_budget(client, "2026-12", "50.00")
     add_budget(client, "2026-12", "20.00", card="Cartão B")
-    add_charge(client, "2026-12-05", "80.00")  # exceeds only card A
+    add_charge(client, "2026-12-05", "60.00")  # exceeds card A by 10
     add_charge(client, "2026-12-05", "5.00", card="Cartão B")
 
     def december(**filters):
         return get_stats(client, "2026-12", **filters)["months"][0]["budget_remaining"]
 
-    assert december() == "15.00"
-    assert december(network="Mobi.e") == "15.00"
-    assert december(location="Braga") == "15.00"
-    assert december(ceme_card="Cartão A") == "0.00"
+    assert december() == "5.00"
+    assert december(network="Mobi.e") == "5.00"
+    assert december(location="Braga") == "5.00"
+    assert december(ceme_card="Cartão A") == "-10.00"
     assert december(ceme_card="Cartão C") is None
     assert december(network="Tesla") is None
 

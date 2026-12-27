@@ -37,8 +37,7 @@ def budget_history(
 ) -> dict[int, BudgetStatus]:
     """Balance of a card in each month, from its first budget to `last`.
 
-    What is left of a month carries over to the next one. What exceeds the budget does not: the
-    next month starts with its full amount.
+    The balance of a month carries over to the next one, whether it is money left or an excess.
     """
     history = {}
     amount = remaining = ZERO
@@ -46,15 +45,13 @@ def budget_history(
         amount = amounts.get(month, amount)
         carried_over = remaining
         month_spent = spent.get(month, ZERO)
-        balance = carried_over + amount - month_spent
-        remaining = max(balance, ZERO)
+        remaining = carried_over + amount - month_spent
         history[month] = BudgetStatus(
             ceme_card=card,
             monthly_amount=amount,
             carried_over=carried_over,
             spent=month_spent,
             remaining=remaining,
-            exceeded=max(-balance, ZERO),
         )
     return history
 
