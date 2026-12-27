@@ -6,7 +6,8 @@ elétrico. O Nuno define o que quer; o Claude desenvolve.
 ## Estrutura
 
 - `backend/`: Python 3.13, FastAPI, SQLAlchemy 2, Alembic, psycopg 3; dependências com `uv`.
-  `app/models.py` tem as tabelas, `app/schemas.py` a validação, `app/main.py` os endpoints.
+  `app/models.py` tem as tabelas, `app/schemas.py` a validação, `app/main.py` os endpoints e
+  `app/csv_import.py` a importação de CSV.
 - `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
   `/api`). Só o `frontend` publica uma porta.

@@ -1,11 +1,19 @@
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import Body, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy import func, select, text
 
+from app.csv_import import import_charges
 from app.db import SessionDep
 from app.models import Charge
-from app.schemas import ChargeIn, ChargeOptions, ChargeOut, ChargePage, ChargeQuery
+from app.schemas import (
+    ChargeIn,
+    ChargeOptions,
+    ChargeOut,
+    ChargePage,
+    ChargeQuery,
+    ImportReport,
+)
 
 app = FastAPI(title="EVCharges", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -60,6 +68,20 @@ def create_charge(data: ChargeIn, session: SessionDep):
     session.add(charge)
     session.commit()
     return charge
+
+
+@app.post("/api/charges/import")
+def import_csv(
+    session: SessionDep,
+    response: Response,
+    content: Annotated[bytes, Body(media_type="text/csv")] = b"",
+    dry_run: bool = False,
+) -> ImportReport:
+    """With dry_run, only reports what the import would do. A file with errors imports nothing."""
+    report = import_charges(session, content, dry_run=dry_run)
+    if report.errors and not dry_run:
+        response.status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    return report
 
 
 @app.put("/api/charges/{charge_id}", response_model=ChargeOut)

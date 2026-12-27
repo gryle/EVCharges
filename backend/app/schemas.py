@@ -94,3 +94,14 @@ class ChargeFilters(BaseModel):
 class ChargeQuery(ChargeFilters):
     limit: Annotated[int, Field(ge=1, le=200)] = 50
     offset: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
+
+
+class RowError(BaseModel):
+    line: int
+    message: str
+
+
+class ImportReport(BaseModel):
+    new: int
+    duplicates: int
+    errors: list[RowError]

@@ -12,6 +12,7 @@ import {
 } from './api'
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
+import { ImportCharges } from './ImportCharges'
 
 const formatDate = (date: string) => date.split('-').reverse().join('/')
 const formatKwh = (kwh: string) =>
@@ -123,6 +124,7 @@ export function App() {
         onSave={save}
         onCancel={() => setEditing(null)}
       />
+      <ImportCharges onImported={() => setVersion((value) => value + 1)} />
       {error && (
         <p className="error" role="alert">
           {error}
