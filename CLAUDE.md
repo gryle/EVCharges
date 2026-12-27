@@ -1,0 +1,52 @@
+# EVCharges
+
+Aplicação web pessoal (um só utilizador, sem login) para registar carregamentos de um veículo
+elétrico. O Nuno define o que quer; o Claude desenvolve.
+
+## Estrutura
+
+- `backend/`: Python 3.13, FastAPI, SQLAlchemy 2, Alembic, psycopg 3; dependências com `uv`.
+  `app/models.py` tem as tabelas, `app/schemas.py` a validação, `app/main.py` os endpoints.
+- `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API.
+- `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
+  `/api`). Só o `frontend` publica uma porta.
+
+## Comandos
+
+Backend, em `backend/`. Precisa de PostgreSQL em `localhost:5432` com utilizador e password
+`evcharges`. Os testes recriam a sua própria base de dados, `evcharges_test`.
+
+```sh
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format .
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
+uv run alembic revision --autogenerate -m "descrição"   # rever sempre o ficheiro gerado
+```
+
+Frontend, em `frontend/`. O `npm run dev` encaminha `/api` para `localhost:8000`.
+
+```sh
+npm ci
+npm run dev
+npm run lint && npm test && npm run build
+```
+
+Nas sessões cloud do Claude Code, `.claude/hooks/session-start.sh` arranca o PostgreSQL e instala
+as dependências.
+
+## Regras do domínio
+
+- O cartão CEME só existe em carregamentos na rede Mobi.e, onde é opcional. A regra é garantida
+  pela API e por um CHECK na base de dados.
+- A rede é texto livre com sugestões. Todas as grafias de Mobi.e são guardadas como `Mobi.e`; a
+  comparação está em `canonical_network` (backend) e `isMobie` (frontend) e tem de ser igual.
+- kWh e custo são `Decimal`/`NUMERIC`, nunca `float`, e viajam em JSON como texto.
+
+## Convenções
+
+- Interface e documentação em português de Portugal; código, comentários e commits em inglês.
+- Mudanças ao esquema fazem-se sempre com uma migração nova, sem editar as que já estão em `main`.
+- Cada mudança traz testes e entra por pull request para `main`, com a CI verde.
+- O repositório é público: nunca incluir passwords nem dados reais de carregamentos.
