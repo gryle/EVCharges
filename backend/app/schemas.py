@@ -1,3 +1,4 @@
+import calendar
 import datetime
 from decimal import Decimal
 from typing import Annotated, Self
@@ -11,8 +12,9 @@ from pydantic import (
     StringConstraints,
     model_validator,
 )
+from sqlalchemy import ColumnElement
 
-from app.models import MOBIE
+from app.models import MOBIE, Charge
 
 
 def canonical_network(value: str) -> str:
@@ -56,3 +58,39 @@ class ChargeOut(BaseModel):
     location: str
     network: str
     ceme_card: str | None
+
+
+class ChargePage(BaseModel):
+    items: list[ChargeOut]
+    total: int
+
+
+class ChargeOptions(BaseModel):
+    months: list[str]
+    locations: list[str]
+    networks: list[str]
+    ceme_cards: list[str]
+
+
+class ChargeFilters(BaseModel):
+    month: Annotated[str, Field(pattern=r"^[1-9][0-9]{3}-(0[1-9]|1[0-2])$")] | None = None
+    location: str | None = None
+    network: str | None = None
+    ceme_card: str | None = None
+
+    def conditions(self) -> list[ColumnElement[bool]]:
+        conditions = [
+            getattr(Charge, name) == value
+            for name in ("location", "network", "ceme_card")
+            if (value := getattr(self, name)) is not None
+        ]
+        if self.month is not None:
+            first = datetime.date.fromisoformat(f"{self.month}-01")
+            last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+            conditions.append(Charge.date.between(first, last))
+        return conditions
+
+
+class ChargeQuery(ChargeFilters):
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+    offset: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0

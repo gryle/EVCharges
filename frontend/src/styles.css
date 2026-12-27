@@ -58,6 +58,7 @@ label {
 }
 
 input,
+select,
 button {
   min-width: 0;
   min-height: 2.75rem;
@@ -107,10 +108,29 @@ form .actions {
   color: var(--muted);
 }
 
+.list {
+  margin-top: 1.5rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
 .charges {
   display: grid;
   gap: 0.6rem;
-  margin: 1.25rem 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
