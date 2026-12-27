@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deleteCharge, listCharges, saveCharge, type Charge, type ChargeInput } from './api'
 import { ChargeForm } from './ChargeForm'
-
-const formatDate = (date: string) => date.split('-').reverse().join('/')
-const formatKwh = (kwh: string) =>
-  `${Number(kwh).toLocaleString('pt-PT', { maximumFractionDigits: 3 })} kWh`
-const formatCost = (cost: string) =>
-  Number(cost).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })
+import { formatCost, formatDate, formatKwh } from './format'
 
 export function App() {
   const [charges, setCharges] = useState<Charge[] | null>(null)

@@ -1,7 +1,8 @@
 # EVCharges
 
 Aplicação web para registar os carregamentos de um veículo elétrico: data, kWh, custo, local,
-rede de carregamento e, na rede Mobi.e, o cartão CEME.
+rede de carregamento e, na rede Mobi.e, o cartão CEME. Tem um dashboard mensal e plafonds mensais
+por cartão CEME, em que o valor por gastar transita para o mês seguinte.
 
 React (frontend), Python com FastAPI (backend) e PostgreSQL, tudo em containers Docker.
 

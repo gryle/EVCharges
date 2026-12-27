@@ -1,11 +1,14 @@
 from fastapi import FastAPI, HTTPException, status
 from sqlalchemy import select, text
 
+from app import budgets, stats
 from app.db import SessionDep
 from app.models import Charge
-from app.schemas import ChargeIn, ChargeOut
+from app.schemas import ChargeIn, ChargeOptions, ChargeOut
 
 app = FastAPI(title="EVCharges", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(budgets.router)
+app.include_router(stats.router)
 
 
 def get_or_404(session: SessionDep, charge_id: int) -> Charge:
@@ -24,6 +27,19 @@ def health(session: SessionDep) -> dict[str, str]:
 @app.get("/api/charges", response_model=list[ChargeOut])
 def list_charges(session: SessionDep):
     return session.scalars(select(Charge).order_by(Charge.date.desc(), Charge.id.desc())).all()
+
+
+@app.get("/api/charges/options", response_model=ChargeOptions)
+def list_options(session: SessionDep):
+    def distinct(column):
+        query = select(column).where(column.is_not(None)).distinct().order_by(column)
+        return session.scalars(query).all()
+
+    return {
+        "locations": distinct(Charge.location),
+        "networks": distinct(Charge.network),
+        "ceme_cards": distinct(Charge.ceme_card),
+    }
 
 
 @app.post("/api/charges", response_model=ChargeOut, status_code=status.HTTP_201_CREATED)
