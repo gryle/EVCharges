@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import type { Charge, ChargeInput } from './api'
+import type { Charge, ChargeInput, ChargeOptions } from './api'
 
 const DEFAULT_NETWORKS = ['Mobi.e', 'Tesla', 'Continente']
 
@@ -10,18 +10,14 @@ const isMobie = (network: string) =>
 // sv-SE formats dates as YYYY-MM-DD, in local time.
 const today = () => new Date().toLocaleDateString('sv-SE')
 
-const unique = (values: (string | null)[]) => [
-  ...new Set(values.filter((value) => value !== null)),
-]
-
 interface Props {
-  charges: Charge[]
+  options: ChargeOptions
   editing: Charge | null
   onSave: (charge: ChargeInput) => Promise<boolean>
   onCancel: () => void
 }
 
-export function ChargeForm({ charges, editing, onSave, onCancel }: Props) {
+export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
   const [values, setValues] = useState({
     date: editing?.date ?? today(),
     kwh: editing ? String(Number(editing.kwh)).replace('.', ',') : '',
@@ -97,12 +93,9 @@ export function ChargeForm({ charges, editing, onSave, onCancel }: Props) {
           </label>
         )}
       </div>
-      <Suggestions id="locations" values={charges.map((charge) => charge.location)} />
-      <Suggestions
-        id="networks"
-        values={[...DEFAULT_NETWORKS, ...charges.map((charge) => charge.network)]}
-      />
-      <Suggestions id="ceme-cards" values={charges.map((charge) => charge.ceme_card)} />
+      <Suggestions id="locations" values={options.locations} />
+      <Suggestions id="networks" values={[...DEFAULT_NETWORKS, ...options.networks]} />
+      <Suggestions id="ceme-cards" values={options.ceme_cards} />
       <div className="actions">
         <button className="primary" disabled={saving}>
           {editing ? 'Guardar alterações' : 'Registar'}
@@ -117,10 +110,10 @@ export function ChargeForm({ charges, editing, onSave, onCancel }: Props) {
   )
 }
 
-function Suggestions({ id, values }: { id: string; values: (string | null)[] }) {
+function Suggestions({ id, values }: { id: string; values: string[] }) {
   return (
     <datalist id={id}>
-      {unique(values).map((value) => (
+      {[...new Set(values)].map((value) => (
         <option key={value} value={value} />
       ))}
     </datalist>

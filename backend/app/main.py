@@ -1,12 +1,19 @@
 from typing import Annotated
 
-from fastapi import Body, FastAPI, HTTPException, Response, status
-from sqlalchemy import select, text
+from fastapi import Body, FastAPI, HTTPException, Query, Response, status
+from sqlalchemy import func, select, text
 
 from app.csv_import import import_charges
 from app.db import SessionDep
 from app.models import Charge
-from app.schemas import ChargeIn, ChargeOut, ImportReport
+from app.schemas import (
+    ChargeIn,
+    ChargeOptions,
+    ChargeOut,
+    ChargePage,
+    ChargeQuery,
+    ImportReport,
+)
 
 app = FastAPI(title="EVCharges", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -24,9 +31,35 @@ def health(session: SessionDep) -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/charges", response_model=list[ChargeOut])
-def list_charges(session: SessionDep):
-    return session.scalars(select(Charge).order_by(Charge.date.desc(), Charge.id.desc())).all()
+@app.get("/api/charges", response_model=ChargePage)
+def list_charges(query: Annotated[ChargeQuery, Query()], session: SessionDep):
+    conditions = query.conditions()
+    page = (
+        select(Charge)
+        .where(*conditions)
+        .order_by(Charge.date.desc(), Charge.id.desc())
+        .limit(query.limit)
+        .offset(query.offset)
+    )
+    return {
+        "items": session.scalars(page).all(),
+        "total": session.scalar(select(func.count()).select_from(Charge).where(*conditions)),
+    }
+
+
+@app.get("/api/charges/options", response_model=ChargeOptions)
+def list_charge_options(session: SessionDep):
+    """Every value in use, for the filters and the form suggestions."""
+
+    def distinct(column):
+        return session.scalars(select(column).where(column.is_not(None)).distinct()).all()
+
+    return {
+        "months": sorted(distinct(func.to_char(Charge.date, "YYYY-MM")), reverse=True),
+        "locations": sorted(distinct(Charge.location)),
+        "networks": sorted(distinct(Charge.network)),
+        "ceme_cards": sorted(distinct(Charge.ceme_card)),
+    }
 
 
 @app.post("/api/charges", response_model=ChargeOut, status_code=status.HTTP_201_CREATED)
