@@ -1,0 +1,28 @@
+import datetime
+from decimal import Decimal
+
+from sqlalchemy import CheckConstraint, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+MOBIE = "Mobi.e"
+
+
+class Charge(Base):
+    __tablename__ = "charges"
+    __table_args__ = (
+        CheckConstraint("kwh > 0", name="ck_charges_kwh_positive"),
+        CheckConstraint("cost >= 0", name="ck_charges_cost_not_negative"),
+        CheckConstraint(
+            f"ceme_card IS NULL OR network = '{MOBIE}'", name="ck_charges_ceme_only_mobie"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    date: Mapped[datetime.date] = mapped_column(index=True)
+    kwh: Mapped[Decimal] = mapped_column(Numeric(8, 3))
+    cost: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    location: Mapped[str] = mapped_column(String(200))
+    network: Mapped[str] = mapped_column(String(100))
+    ceme_card: Mapped[str | None] = mapped_column(String(100))
