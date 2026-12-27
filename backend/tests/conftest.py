@@ -36,5 +36,5 @@ def database(alembic_config):
 @pytest.fixture
 def client():
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE charges RESTART IDENTITY"))
+        connection.execute(text("TRUNCATE charges, ceme_budgets RESTART IDENTITY"))
     return TestClient(app)

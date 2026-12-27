@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Body, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy import func, select, text
 
+from app import budgets, stats
 from app.csv_import import import_charges
 from app.db import SessionDep
 from app.models import Charge
@@ -16,6 +17,8 @@ from app.schemas import (
 )
 
 app = FastAPI(title="EVCharges", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(budgets.router)
+app.include_router(stats.router)
 
 
 def get_or_404(session: SessionDep, charge_id: int) -> Charge:

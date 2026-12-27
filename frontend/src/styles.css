@@ -168,6 +168,148 @@ form .actions {
   font-size: 0.9rem;
 }
 
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 0;
+}
+
+.site-nav a {
+  padding: 0.6rem 0;
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.site-nav a[aria-current] {
+  border-color: var(--accent);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stats-filters {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+}
+
+.month-fields {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.hint {
+  margin: 1rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.amounts span.error {
+  color: var(--error);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.6rem;
+  margin: 1.25rem 0 0;
+}
+
+.tiles dt {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.tiles dd {
+  margin: 0.3rem 0 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.stats-section {
+  margin-top: 1.5rem;
+}
+
+.stats-section h2 {
+  margin-bottom: 0.6rem;
+}
+
+.stats-section .charges {
+  margin-top: 0;
+}
+
+.table {
+  overflow-x: auto;
+  padding: 0.5rem 1rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.5rem 0 0.5rem 1rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+thead th {
+  font-size: 0.9rem;
+  font-weight: 400;
+  vertical-align: bottom;
+  white-space: normal;
+  color: var(--muted);
+}
+
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+.bar {
+  width: 25%;
+}
+
+.bar span {
+  display: block;
+  height: 0.6rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    display: none;
+  }
+
+  .table {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  th,
+  td {
+    padding-left: 0.5rem;
+  }
+
+  thead th {
+    font-size: 0.8rem;
+  }
+}
+
 .import {
   margin-top: 1rem;
 }

@@ -12,13 +12,8 @@ import {
 } from './api'
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
+import { formatCost, formatDate, formatKwh } from './format'
 import { ImportCharges } from './ImportCharges'
-
-const formatDate = (date: string) => date.split('-').reverse().join('/')
-const formatKwh = (kwh: string) =>
-  `${Number(kwh).toLocaleString('pt-PT', { maximumFractionDigits: 3 })} kWh`
-const formatCost = (cost: string) =>
-  Number(cost).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })
 
 const formatCount = (count: number) =>
   `${count.toLocaleString('pt-PT')} ${count === 1 ? 'carregamento' : 'carregamentos'}`

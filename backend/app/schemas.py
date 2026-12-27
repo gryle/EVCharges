@@ -1,5 +1,6 @@
 import calendar
 import datetime
+import re
 from decimal import Decimal
 from typing import Annotated, Self
 
@@ -9,6 +10,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    PlainSerializer,
     StringConstraints,
     model_validator,
 )
@@ -24,6 +26,24 @@ def canonical_network(value: str) -> str:
 
 def blank_to_none(value: object) -> object:
     return None if isinstance(value, str) and not value.strip() else value
+
+
+def parse_month(value: object) -> object:
+    """Read YYYY-MM as the first day of that month."""
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}", value):
+        return f"{value}-01"
+    raise ValueError("O mês tem de ter o formato AAAA-MM")
+
+
+# A month is a date (always day 1) in Python and YYYY-MM in the API.
+MonthOut = Annotated[
+    datetime.date, PlainSerializer(lambda month: month.isoformat()[:7], return_type=str)
+]
+Month = Annotated[
+    MonthOut,
+    BeforeValidator(parse_month),
+    Field(ge=datetime.date(2000, 1, 1), lt=datetime.date(2100, 1, 1)),
+]
 
 
 class ChargeIn(BaseModel):
@@ -70,6 +90,45 @@ class ChargeOptions(BaseModel):
     locations: list[str]
     networks: list[str]
     ceme_cards: list[str]
+
+
+class BudgetIn(BaseModel):
+    ceme_card: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]
+    start_month: Month
+    monthly_amount: Annotated[Decimal, Field(ge=0, max_digits=8, decimal_places=2)]
+
+
+class BudgetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ceme_card: str
+    start_month: MonthOut
+    monthly_amount: Decimal
+
+
+class MonthStats(BaseModel):
+    month: MonthOut
+    kwh: Decimal
+    cost: Decimal
+    cost_per_kwh: Decimal | None  # None without charges
+    budget_remaining: Decimal | None  # None when no budget applies
+
+
+class BudgetStatus(BaseModel):
+    ceme_card: str
+    monthly_amount: Decimal
+    carried_over: Decimal  # negative after a month that exceeded the budget
+    spent: Decimal
+    remaining: Decimal  # negative when exceeded
+
+
+class Stats(BaseModel):
+    months: list[MonthStats]  # newest first, starting with the requested month
+    all_time_cost_per_kwh: Decimal | None
+    budgets: list[BudgetStatus]  # in the requested month
 
 
 class ChargeFilters(BaseModel):
