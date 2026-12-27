@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { deleteCharge, listCharges, saveCharge, type Charge, type ChargeInput } from './api'
 import { ChargeForm } from './ChargeForm'
+import { ImportCharges } from './ImportCharges'
 
 const formatDate = (date: string) => date.split('-').reverse().join('/')
 const formatKwh = (kwh: string) =>
@@ -59,6 +60,7 @@ export function App() {
         onSave={save}
         onCancel={() => setEditing(null)}
       />
+      <ImportCharges onImported={load} />
       {error && (
         <p className="error" role="alert">
           {error}

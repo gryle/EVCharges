@@ -56,3 +56,14 @@ class ChargeOut(BaseModel):
     location: str
     network: str
     ceme_card: str | None
+
+
+class RowError(BaseModel):
+    line: int
+    message: str
+
+
+class ImportReport(BaseModel):
+    new: int
+    duplicates: int
+    errors: list[RowError]

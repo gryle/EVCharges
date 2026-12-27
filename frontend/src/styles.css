@@ -147,3 +147,33 @@ form .actions {
 .charges button {
   font-size: 0.9rem;
 }
+
+.import {
+  margin-top: 1rem;
+}
+
+.import summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.import p,
+.import ul {
+  margin: 0.8rem 0;
+}
+
+.import a {
+  color: var(--accent);
+}
+
+.import pre {
+  overflow-x: auto;
+  margin: 0.8rem 0;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--background);
+}
+
+.import input {
+  width: 100%;
+}
