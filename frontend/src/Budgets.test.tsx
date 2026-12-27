@@ -25,7 +25,12 @@ const budget: Budget = {
 
 beforeEach(() => {
   vi.mocked(listBudgets).mockResolvedValue([])
-  vi.mocked(listOptions).mockResolvedValue({ locations: [], networks: [], ceme_cards: [] })
+  vi.mocked(listOptions).mockResolvedValue({
+    months: [],
+    locations: [],
+    networks: [],
+    ceme_cards: [],
+  })
   vi.mocked(saveBudget).mockResolvedValue()
 })
 

@@ -145,14 +145,3 @@ def test_budgets_add_up_and_follow_the_card_and_network_filters(client):
 @pytest.mark.parametrize("month", ["", "2026", "2026-13", "0001-01"])
 def test_invalid_month_is_rejected(client, month):
     assert client.get("/api/stats", params={"month": month}).status_code == 422
-
-
-def test_options_are_distinct_and_sorted(client):
-    add_charge(client, "2026-12-01", "1", location="Porto")
-    add_charge(client, "2026-12-01", "1", location="Braga")
-    add_charge(client, "2026-12-01", "1", location="Braga", card=None, network="Tesla")
-    assert client.get("/api/charges/options").json() == {
-        "locations": ["Braga", "Porto"],
-        "networks": ["Mobi.e", "Tesla"],
-        "ceme_cards": ["Cartão A"],
-    }

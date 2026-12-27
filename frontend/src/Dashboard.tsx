@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
-import { getStats, listOptions, type ChargeOptions, type Stats, type StatsFilters } from './api'
+import { getStats, listOptions, type ChargeFilters, type ChargeOptions, type Stats } from './api'
 import { currentMonth, formatCost, formatCostPerKwh, formatMonth, formatNumber, formatShortMonth } from './format'
 import { MonthFields } from './MonthFields'
 
 const NONE = '—'
 
 export function Dashboard() {
-  const [filters, setFilters] = useState<StatsFilters>({
+  const [filters, setFilters] = useState<ChargeFilters>({
     month: currentMonth(),
     network: '',
     ceme_card: '',
     location: '',
   })
   const [options, setOptions] = useState<ChargeOptions>({
+    months: [],
     locations: [],
     networks: [],
     ceme_cards: [],
@@ -44,7 +45,7 @@ export function Dashboard() {
     }
   }, [filters])
 
-  const select = (label: string, name: keyof StatsFilters, all: string, values: string[]) => (
+  const select = (label: string, name: keyof ChargeFilters, all: string, values: string[]) => (
     <label>
       {label}
       <select
@@ -62,7 +63,7 @@ export function Dashboard() {
   return (
     <main>
       <h1>Dashboard</h1>
-      <div className="card fields filters">
+      <div className="card fields stats-filters">
         <MonthFields
           value={filters.month}
           onChange={(month) => setFilters({ ...filters, month })}

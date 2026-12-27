@@ -9,7 +9,7 @@ from sqlalchemy import extract, func, select
 
 from app.db import SessionDep
 from app.models import MOBIE, CemeBudget, Charge
-from app.schemas import BudgetStatus, Month, MonthStats, Stats
+from app.schemas import BudgetStatus, ChargeFilters, Month, MonthStats, Stats
 
 router = APIRouter()
 
@@ -60,7 +60,7 @@ def budget_histories(
     session: SessionDep, last: int, ceme_card: str | None
 ) -> list[dict[int, BudgetStatus]]:
     budgets = select(CemeBudget).order_by(CemeBudget.ceme_card)
-    if ceme_card:
+    if ceme_card is not None:
         budgets = budgets.where(CemeBudget.ceme_card == ceme_card)
     amounts: dict[str, dict[int, Decimal]] = defaultdict(dict)
     for budget in session.scalars(budgets):
@@ -85,18 +85,17 @@ def get_stats(
     ceme_card: str | None = None,
     location: str | None = None,
 ):
-    query = select(CHARGE_MONTH, func.sum(Charge.kwh), func.sum(Charge.cost)).group_by(CHARGE_MONTH)
-    if network:
-        query = query.where(Charge.network == network)
-    if ceme_card:
-        query = query.where(Charge.ceme_card == ceme_card)
-    if location:
-        query = query.where(Charge.location == location)
+    filters = ChargeFilters(network=network, ceme_card=ceme_card, location=location)
+    query = (
+        select(CHARGE_MONTH, func.sum(Charge.kwh), func.sum(Charge.cost))
+        .where(*filters.conditions())
+        .group_by(CHARGE_MONTH)
+    )
     totals = {int(number): (kwh, cost) for number, kwh, cost in session.execute(query)}
 
     # A budget belongs to the card, so it counts all its charges whatever the location filter.
     last = month_number(month)
-    applies = not network or network == MOBIE
+    applies = network is None or network == MOBIE
     histories = budget_histories(session, last, ceme_card) if applies else []
 
     months = []
