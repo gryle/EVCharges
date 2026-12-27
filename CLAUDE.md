@@ -7,7 +7,8 @@ elétrico. O Nuno define o que quer; o Claude desenvolve.
 
 - `backend/`: Python 3.13, FastAPI, SQLAlchemy 2, Alembic, psycopg 3; dependências com `uv`.
   `app/models.py` tem as tabelas, `app/schemas.py` a validação, `app/main.py` os endpoints dos
-  carregamentos, `app/budgets.py` os dos plafonds e `app/stats.py` as estatísticas e os saldos.
+  carregamentos, `app/csv_import.py` a importação de CSV, `app/budgets.py` os endpoints dos plafonds
+  e `app/stats.py` as estatísticas e os saldos.
 - `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API e
   `src/Shell.tsx` a navegação entre páginas.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha

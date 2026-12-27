@@ -77,15 +77,22 @@ export class ApiError extends Error {
   }
 }
 
+export interface ImportReport {
+  new: number
+  duplicates: number
+  errors: { line: number; message: string }[]
+}
+
 async function request(
   path: string,
   method = 'GET',
-  body?: ChargeInput | BudgetInput,
+  body?: ChargeInput | BudgetInput | File,
 ): Promise<Response> {
+  const isFile = body instanceof File
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body && { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
+    headers: body && { 'Content-Type': isFile ? 'text/csv' : 'application/json' },
+    body: isFile ? body : body && JSON.stringify(body),
   })
   if (!response.ok) {
     throw new ApiError(`${method} ${path}: ${response.status}`, response.status)
@@ -130,4 +137,13 @@ export async function saveBudget(budget: BudgetInput, id?: number): Promise<void
 
 export async function deleteBudget(id: number): Promise<void> {
   await request(`/budgets/${id}`, 'DELETE')
+}
+
+/** Reports what importing the file would do, without registering anything. */
+export async function checkImport(file: File): Promise<ImportReport> {
+  return (await request('/charges/import?dry_run=true', 'POST', file)).json()
+}
+
+export async function importCharges(file: File): Promise<ImportReport> {
+  return (await request('/charges/import', 'POST', file)).json()
 }

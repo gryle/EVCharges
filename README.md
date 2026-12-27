@@ -21,6 +21,28 @@ A aplicação **não tem login**, por isso só fica acessível no próprio compu
 noutros dispositivos da rede local, por exemplo no telemóvel, definir `APP_BIND=0.0.0.0` no
 `.env`. Não a expor à Internet sem acrescentar autenticação.
 
+## Importar carregamentos de um CSV
+
+Em **Importar de CSV**, escolher o ficheiro. A aplicação mostra quantos carregamentos são novos e
+que linhas têm erros antes de gravar.
+
+```csv
+data;kwh;custo;local;rede;cartao_ceme
+2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A
+16/01/2026;20,1;8,04;Porto;Tesla;
+```
+
+- A primeira linha é o cabeçalho. A ordem das colunas é livre e só `cartao_ceme` é opcional.
+- O separador é `;`, `,` ou tabulação. Num ficheiro separado por `,`, os números com vírgula
+  decimal têm de estar entre aspas.
+- As datas são `AAAA-MM-DD` ou `DD/MM/AAAA`; os decimais usam vírgula ou ponto, sem separador de
+  milhares.
+- O `cartao_ceme` só pode estar preenchido na rede Mobi.e.
+- Se alguma linha tiver erros, nada é importado.
+- Os carregamentos iguais em todos os campos a um já registado são ignorados, por isso importar o
+  mesmo ficheiro duas vezes não duplica nada.
+- O ficheiro pode ter até 10 MB, mais de 100 mil carregamentos.
+
 ## Cópias de segurança
 
 Os dados ficam no volume Docker `evcharges_db-data`. `docker compose down` mantém-nos;

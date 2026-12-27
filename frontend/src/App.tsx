@@ -13,6 +13,7 @@ import {
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
 import { formatCost, formatDate, formatKwh } from './format'
+import { ImportCharges } from './ImportCharges'
 
 const formatCount = (count: number) =>
   `${count.toLocaleString('pt-PT')} ${count === 1 ? 'carregamento' : 'carregamentos'}`
@@ -118,6 +119,7 @@ export function App() {
         onSave={save}
         onCancel={() => setEditing(null)}
       />
+      <ImportCharges onImported={() => setVersion((value) => value + 1)} />
       {error && (
         <p className="error" role="alert">
           {error}

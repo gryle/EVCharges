@@ -22,7 +22,7 @@ export function Shell() {
 
   return (
     <>
-      <nav>
+      <nav className="site-nav">
         {PAGES.map(({ hash, title }) => (
           <a key={hash} href={hash} aria-current={hash === current.hash ? 'page' : undefined}>
             {title}

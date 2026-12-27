@@ -2,7 +2,15 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
-import { deleteCharge, listCharges, listOptions, saveCharge, type Charge } from './api'
+import {
+  checkImport,
+  deleteCharge,
+  importCharges,
+  listCharges,
+  listOptions,
+  saveCharge,
+  type Charge,
+} from './api'
 
 vi.mock('./api', { spy: true })
 
@@ -129,4 +137,18 @@ test('ignores a slow answer to an earlier query', async () => {
 
   await act(async () => answerFirst({ items: [{ ...charge, location: 'Faro' }], total: 1 }))
   expect(screen.queryByText('Faro')).toBeNull()
+})
+
+test('shows the imported charges', async () => {
+  const report = { new: 1, duplicates: 0, errors: [] }
+  vi.mocked(checkImport).mockResolvedValue(report)
+  vi.mocked(importCharges).mockResolvedValue(report)
+  render(<App />)
+  await screen.findByText('Ainda não há carregamentos registados.')
+  vi.mocked(listCharges).mockResolvedValue({ items: [charge], total: 1 })
+
+  await userEvent.click(screen.getByText('Importar de CSV'))
+  await userEvent.upload(screen.getByLabelText('Ficheiro CSV'), new File(['data'], 'a.csv'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Importar 1 carregamento' }))
+  expect(await screen.findByRole('button', { name: 'Editar' })).toBeTruthy()
 })

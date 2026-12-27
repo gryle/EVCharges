@@ -110,7 +110,7 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
       </dl>
 
       {stats.budgets.length > 0 && (
-        <section>
+        <section className="stats-section">
           <h2>Plafonds em {formatMonth(month.month)}</h2>
           <ul className="charges">
             {stats.budgets.map((budget) => (
@@ -144,7 +144,7 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
         </section>
       )}
 
-      <section>
+      <section className="stats-section">
         <h2>12 meses até {formatMonth(month.month)}</h2>
         <div className="card table">
           <table>

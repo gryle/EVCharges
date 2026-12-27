@@ -1,0 +1,143 @@
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import engine
+from app.models import Charge
+from app.schemas import ChargeOut
+
+HEADER = "data;kwh;custo;local;rede;cartao_ceme\n"
+ROW = "2026-12-20;32,451;12,98;Lisboa;Mobi.e;Cartão A\n"
+
+
+def send(client, text, *, dry_run=False, encoding="utf-8"):
+    content = text if isinstance(text, bytes) else text.encode(encoding)
+    return client.post(
+        "/api/charges/import",
+        params={"dry_run": dry_run},
+        content=content,
+        headers={"Content-Type": "text/csv"},
+    )
+
+
+def charges():
+    with Session(engine) as session:
+        rows = session.scalars(select(Charge).order_by(Charge.id))
+        return [ChargeOut.model_validate(row).model_dump(mode="json") for row in rows]
+
+
+def test_import(client):
+    response = send(client, HEADER + ROW + "19/12/2026;20;0;Porto;Tesla;\n;;;;;\n")
+    assert response.status_code == 200
+    assert response.json() == {"new": 2, "duplicates": 0, "errors": []}
+    assert charges() == [
+        {
+            "id": 1,
+            "date": "2026-12-20",
+            "kwh": "32.451",
+            "cost": "12.98",
+            "location": "Lisboa",
+            "network": "Mobi.e",
+            "ceme_card": "Cartão A",
+        },
+        {
+            "id": 2,
+            "date": "2026-12-19",
+            "kwh": "20.000",
+            "cost": "0.00",
+            "location": "Porto",
+            "network": "Tesla",
+            "ceme_card": None,
+        },
+    ]
+
+
+def test_dry_run_saves_nothing(client):
+    assert send(client, HEADER + ROW, dry_run=True).json()["new"] == 1
+    assert charges() == []
+
+
+@pytest.mark.parametrize(
+    ("text", "encoding"),
+    [
+        (HEADER + ROW, "utf-8-sig"),
+        (HEADER + ROW, "cp1252"),
+        ((HEADER + ROW).replace("\n", "\r\n"), "utf-8"),
+        ((HEADER + ROW).replace(";", "\t"), "utf-8"),
+        (
+            'data,kwh,custo,local,rede,ceme\n20-12-2026,"32,451",12.98,Lisboa,mobie,Cartão A\n',
+            "utf-8",
+        ),
+        (
+            "Rede;Cartão CEME;Data;Custo (€);kWh;Local\n"
+            "MOBI.E;Cartão A;20/12/2026;12,98 €;32,451;Lisboa\n",
+            "utf-8",
+        ),
+    ],
+)
+def test_accepted_variants(client, text, encoding):
+    assert send(client, text, encoding=encoding).json()["errors"] == []
+    [charge] = charges()
+    del charge["id"]
+    assert charge == {
+        "date": "2026-12-20",
+        "kwh": "32.451",
+        "cost": "12.98",
+        "location": "Lisboa",
+        "network": "Mobi.e",
+        "ceme_card": "Cartão A",
+    }
+
+
+def test_ceme_column_is_optional(client):
+    text = "data;kwh;custo;local;rede\n2026-12-20;32,451;12,98;Lisboa;Mobi.e\n"
+    assert send(client, text).json()["new"] == 1
+    assert charges()[0]["ceme_card"] is None
+
+
+def test_importing_again_adds_only_what_is_new(client):
+    # Two equal charges in the same file are two charges.
+    send(client, HEADER + ROW + ROW)
+    assert len(charges()) == 2
+
+    response = send(client, HEADER + ROW + ROW + ROW.replace("20;", "21;", 1))
+    assert response.json() == {"new": 1, "duplicates": 2, "errors": []}
+    assert len(charges()) == 3
+
+
+def test_one_bad_row_imports_nothing(client):
+    text = HEADER + ROW + "31/02/2026;0;1,234;;Tesla;\n" + "2026-12-20;1;1;Porto;Tesla;Cartão A\n"
+    response = send(client, text)
+    assert response.status_code == 422
+    first, second = response.json()["errors"]
+    assert first["line"] == 3
+    for expected in ("data inválida", "kWh", "custo", "local"):
+        assert expected in first["message"]
+    assert second == {"line": 4, "message": "O cartão CEME só se aplica à rede Mobi.e"}
+    assert charges() == []
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("", "vazio"),
+        (HEADER, "só tem o cabeçalho"),
+        (ROW, "coluna desconhecida"),
+        ("data;kwh;custo;local\n", "faltam colunas no cabeçalho: rede"),
+        ("data;data;kwh;custo;local;rede\n", "coluna repetida"),
+        (HEADER + '2026-12-20;1;1;"Lisboa;Tesla;\n', "aspas"),
+        ("data,kwh,custo,local,rede\n2026-12-20,32,45,12.98,Lisboa,Tesla\n", "mais colunas"),
+        (b"PK\x03\x04\x00\x00", "não é um CSV"),
+    ],
+)
+def test_unusable_file(client, text, message):
+    response = send(client, text, dry_run=True)
+    assert response.status_code == 200
+    [error] = response.json()["errors"]
+    assert message in error["message"]
+
+
+def test_thousands_of_rows(client):
+    rows = "".join(f"2026-12-20;{n},5;1;Lisboa;Tesla;\n" for n in range(1, 10_001))
+    assert send(client, HEADER + rows).json()["new"] == 10_000
+    assert send(client, HEADER + rows).json() == {"new": 0, "duplicates": 10_000, "errors": []}
