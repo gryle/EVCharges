@@ -20,6 +20,8 @@ COLUMNS = {
     "rede": "network",
     "cartaoceme": "ceme_card",
     "ceme": "ceme_card",
+    "comentarios": "comments",
+    "comentario": "comments",
 }
 REQUIRED = {"date": "data", "kwh": "kwh", "cost": "custo", "location": "local", "network": "rede"}
 DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")
@@ -30,6 +32,7 @@ MESSAGES = {
     "location": "local é obrigatório e tem no máximo 200 caracteres",
     "network": "rede é obrigatória e tem no máximo 100 caracteres",
     "ceme_card": "cartão CEME tem no máximo 100 caracteres",
+    "comments": "comentários têm no máximo 1000 caracteres",
 }
 
 
@@ -158,9 +161,12 @@ def describe(error: ValueError) -> str:
 
 
 def without_registered(session: Session, charges: list[ChargeIn]) -> list[ChargeIn]:
-    """Counts equal charges, so two identical rows in a file are both kept the first time."""
+    """Counts equal charges, so two identical rows in a file are both kept the first time.
+
+    Comments do not count: importing a file again must not duplicate a charge commented since.
+    """
     dates = [charge.date for charge in charges]
-    columns = [getattr(Charge, field) for field in ChargeIn.model_fields]
+    columns = [getattr(Charge, field) for field in ChargeIn.model_fields if field != "comments"]
     registered = Counter(
         tuple(row)
         for row in session.execute(
@@ -169,7 +175,7 @@ def without_registered(session: Session, charges: list[ChargeIn]) -> list[Charge
     )
     new = []
     for charge in charges:
-        key = tuple(charge.model_dump().values())
+        key = tuple(charge.model_dump(exclude={"comments"}).values())
         if registered[key]:
             registered[key] -= 1
         else:

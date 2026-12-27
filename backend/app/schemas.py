@@ -12,6 +12,7 @@ from pydantic import (
     Field,
     PlainSerializer,
     StringConstraints,
+    computed_field,
     model_validator,
 )
 from sqlalchemy import ColumnElement
@@ -26,6 +27,10 @@ def canonical_network(value: str) -> str:
 
 def blank_to_none(value: object) -> object:
     return None if isinstance(value, str) and not value.strip() else value
+
+
+def cost_per_kwh(cost: Decimal, kwh: Decimal) -> Decimal | None:
+    return (cost / kwh).quantize(Decimal("0.0001")) if kwh else None
 
 
 def parse_month(value: object) -> object:
@@ -60,6 +65,10 @@ class ChargeIn(BaseModel):
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None,
         BeforeValidator(blank_to_none),
     ] = None
+    comments: Annotated[
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None,
+        BeforeValidator(blank_to_none),
+    ] = None
 
     @model_validator(mode="after")
     def ceme_card_only_on_mobie(self) -> Self:
@@ -78,6 +87,12 @@ class ChargeOut(BaseModel):
     location: str
     network: str
     ceme_card: str | None
+    comments: str | None
+
+    @computed_field
+    @property
+    def cost_per_kwh(self) -> Decimal | None:
+        return cost_per_kwh(self.cost, self.kwh)
 
 
 class ChargePage(BaseModel):

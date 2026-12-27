@@ -26,6 +26,7 @@ class Charge(Base):
     location: Mapped[str] = mapped_column(String(200))
     network: Mapped[str] = mapped_column(String(100))
     ceme_card: Mapped[str | None] = mapped_column(String(100))
+    comments: Mapped[str | None] = mapped_column(String(1000))
 
 
 class CemeBudget(Base):

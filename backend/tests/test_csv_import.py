@@ -39,6 +39,8 @@ def test_import(client):
             "location": "Lisboa",
             "network": "Mobi.e",
             "ceme_card": "Cartão A",
+            "comments": None,
+            "cost_per_kwh": "0.4000",
         },
         {
             "id": 2,
@@ -48,6 +50,8 @@ def test_import(client):
             "location": "Porto",
             "network": "Tesla",
             "ceme_card": None,
+            "comments": None,
+            "cost_per_kwh": "0.0000",
         },
     ]
 
@@ -86,6 +90,8 @@ def test_accepted_variants(client, text, encoding):
         "location": "Lisboa",
         "network": "Mobi.e",
         "ceme_card": "Cartão A",
+        "comments": None,
+        "cost_per_kwh": "0.4000",
     }
 
 
@@ -93,6 +99,22 @@ def test_ceme_column_is_optional(client):
     text = "data;kwh;custo;local;rede\n2026-12-20;32,451;12,98;Lisboa;Mobi.e\n"
     assert send(client, text).json()["new"] == 1
     assert charges()[0]["ceme_card"] is None
+
+
+@pytest.mark.parametrize("name", ["comentarios", "Comentários", "comentário"])
+def test_comments_column(client, name):
+    text = HEADER.replace("\n", f";{name}\n") + ROW.replace("\n", ';"Lento; lugar 3"\n')
+    assert send(client, text).json() == {"new": 1, "duplicates": 0, "errors": []}
+    assert charges()[0]["comments"] == "Lento; lugar 3"
+
+
+def test_commented_charge_is_not_imported_again(client):
+    send(client, HEADER + ROW)
+    [charge] = charges()
+    client.put("/api/charges/1", json={**charge, "comments": "Posto lento"})
+
+    assert send(client, HEADER + ROW).json() == {"new": 0, "duplicates": 1, "errors": []}
+    assert [charge["comments"] for charge in charges()] == ["Posto lento"]
 
 
 def test_importing_again_adds_only_what_is_new(client):

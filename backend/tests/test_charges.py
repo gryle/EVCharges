@@ -8,6 +8,7 @@ CHARGE = {
     "location": "Lisboa",
     "network": "Mobi.e",
     "ceme_card": "Cartão A",
+    "comments": "Posto lento\nLugar 3",
 }
 
 
@@ -22,7 +23,7 @@ def test_health(client):
 def test_create_and_list_newest_first(client):
     created = client.post("/api/charges", json=CHARGE)
     assert created.status_code == 201
-    assert created.json() == {"id": 1, **CHARGE}
+    assert created.json() == {"id": 1, **CHARGE, "cost_per_kwh": "0.4000"}
     client.post("/api/charges", json={**CHARGE, "date": "2026-12-25"})
     client.post("/api/charges", json={**CHARGE, "date": "2026-12-01"})
 
@@ -42,6 +43,14 @@ def test_ceme_card_is_optional_on_mobie(client):
     assert response.json()["ceme_card"] is None
 
 
+def test_comments_are_optional(client):
+    without = {name: value for name, value in CHARGE.items() if name != "comments"}
+    for charge in (without, {**CHARGE, "comments": " \n "}):
+        response = client.post("/api/charges", json=charge)
+        assert response.status_code == 201
+        assert response.json()["comments"] is None
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -51,6 +60,7 @@ def test_ceme_card_is_optional_on_mobie(client):
         {"cost": "1.234"},
         {"location": "  "},
         {"network": ""},
+        {"comments": "x" * 1001},
         {"date": "20-12-2026"},
     ],
 )
@@ -61,9 +71,10 @@ def test_invalid_charge_is_rejected(client, change):
 
 def test_update(client):
     client.post("/api/charges", json=CHARGE)
-    changed = {**CHARGE, "network": "Tesla", "ceme_card": None, "cost": "0.00"}
-    assert client.put("/api/charges/1", json=changed).json() == {"id": 1, **changed}
-    assert client.get("/api/charges").json()["items"] == [{"id": 1, **changed}]
+    changed = {**CHARGE, "network": "Tesla", "ceme_card": None, "cost": "0.00", "comments": None}
+    expected = {"id": 1, **changed, "cost_per_kwh": "0.0000"}
+    assert client.put("/api/charges/1", json=changed).json() == expected
+    assert client.get("/api/charges").json()["items"] == [expected]
 
 
 def test_delete(client):

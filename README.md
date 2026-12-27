@@ -1,7 +1,7 @@
 # EVCharges
 
 Aplicação web para registar os carregamentos de um veículo elétrico: data, kWh, custo, local,
-rede de carregamento e, na rede Mobi.e, o cartão CEME. Tem um dashboard mensal e plafonds mensais
+rede de carregamento, comentários e, na rede Mobi.e, o cartão CEME. Tem um dashboard mensal e plafonds mensais
 por cartão CEME, em que o valor por gastar, ou o excesso, transita para o mês seguinte.
 
 React (frontend), Python com FastAPI (backend) e PostgreSQL, tudo em containers Docker.
@@ -27,20 +27,22 @@ Em **Importar de CSV**, escolher o ficheiro. A aplicação mostra quantos carreg
 que linhas têm erros antes de gravar.
 
 ```csv
-data;kwh;custo;local;rede;cartao_ceme
-2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A
-16/01/2026;20,1;8,04;Porto;Tesla;
+data;kwh;custo;local;rede;cartao_ceme;comentarios
+2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A;Posto lento
+16/01/2026;20,1;8,04;Porto;Tesla;;
 ```
 
-- A primeira linha é o cabeçalho. A ordem das colunas é livre e só `cartao_ceme` é opcional.
+- A primeira linha é o cabeçalho. A ordem das colunas é livre e só `cartao_ceme` e `comentarios` são
+  opcionais.
 - O separador é `;`, `,` ou tabulação. Num ficheiro separado por `,`, os números com vírgula
   decimal têm de estar entre aspas.
 - As datas são `AAAA-MM-DD` ou `DD/MM/AAAA`; os decimais usam vírgula ou ponto, sem separador de
   milhares.
 - O `cartao_ceme` só pode estar preenchido na rede Mobi.e.
 - Se alguma linha tiver erros, nada é importado.
-- Os carregamentos iguais em todos os campos a um já registado são ignorados, por isso importar o
-  mesmo ficheiro duas vezes não duplica nada.
+- Os carregamentos iguais a um já registado em todos os campos, exceto os comentários, são
+  ignorados, por isso importar o mesmo ficheiro duas vezes não duplica nada. Os comentários já
+  registados não são alterados.
 - O ficheiro pode ter até 10 MB, mais de 100 mil carregamentos.
 
 ## Cópias de segurança

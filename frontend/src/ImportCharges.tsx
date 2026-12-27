@@ -52,12 +52,13 @@ export function ImportCharges({ onImported }: Props) {
       <summary>Importar de CSV</summary>
       <p>
         Use o <a href="/modelo-carregamentos.csv" download>modelo</a> ou um ficheiro com estas
-        colunas. O cartão CEME é opcional e só existe na rede Mobi.e.
+        colunas. O cartão CEME é opcional e só existe na rede Mobi.e; os
+        comentários também são opcionais.
       </p>
       <pre>
-        {'data;kwh;custo;local;rede;cartao_ceme\n'}
-        {'2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A\n'}
-        {'16/01/2026;20,1;8,04;Porto;Tesla;'}
+        {'data;kwh;custo;local;rede;cartao_ceme;comentarios\n'}
+        {'2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A;Posto lento\n'}
+        {'16/01/2026;20,1;8,04;Porto;Tesla;;'}
       </pre>
       <label>
         Ficheiro CSV
