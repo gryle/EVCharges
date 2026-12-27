@@ -9,7 +9,7 @@ from sqlalchemy import extract, func, select
 
 from app.db import SessionDep
 from app.models import MOBIE, CemeBudget, Charge
-from app.schemas import BudgetStatus, ChargeFilters, Month, MonthStats, Stats
+from app.schemas import BudgetStatus, ChargeFilters, Month, MonthStats, Stats, cost_per_kwh
 
 router = APIRouter()
 
@@ -26,10 +26,6 @@ def month_number(month: datetime.date) -> int:
 
 def month_date(number: int) -> datetime.date:
     return datetime.date(number // 12, number % 12 + 1, 1)
-
-
-def cost_per_kwh(cost: Decimal, kwh: Decimal) -> Decimal | None:
-    return (cost / kwh).quantize(Decimal("0.0001")) if kwh else None
 
 
 def budget_history(

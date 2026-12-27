@@ -22,6 +22,8 @@ const charge: Charge = {
   location: 'Lisboa',
   network: 'Mobi.e',
   ceme_card: 'Cartão A',
+  comments: 'Posto lento',
+  cost_per_kwh: '0.4000',
 }
 
 beforeEach(() => {
@@ -84,8 +86,30 @@ test('edits an existing charge', async () => {
   await userEvent.type(screen.getByLabelText('Custo (€)'), '10')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }))
 
-  const { id, ...rest } = charge
+  const { id, cost_per_kwh: _, ...rest } = charge
   expect(saveCharge).toHaveBeenCalledWith({ ...rest, kwh: '32.45', cost: '10' }, id)
+})
+
+test('registers comments and clears them for the next charge', async () => {
+  render(<App />)
+  await fillForm('Tesla')
+  await userEvent.type(screen.getByLabelText('Comentários'), ' Posto lento ')
+  await userEvent.click(screen.getByRole('button', { name: 'Registar' }))
+
+  expect(saveCharge).toHaveBeenCalledWith(
+    expect.objectContaining({ comments: 'Posto lento' }),
+    undefined,
+  )
+  await waitFor(() =>
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Comentários').value).toBe(''),
+  )
+})
+
+test('lists the comments and the cost per kWh', async () => {
+  vi.mocked(listCharges).mockResolvedValue({ items: [charge], total: 1 })
+  render(<App />)
+  expect(await screen.findByText('Posto lento')).toBeTruthy()
+  expect(screen.getByText('0,400 €/kWh')).toBeTruthy()
 })
 
 test('keeps what was typed when saving fails', async () => {

@@ -25,13 +25,14 @@ export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
     location: editing?.location ?? '',
     network: editing?.network ?? '',
     ceme_card: editing?.ceme_card ?? '',
+    comments: editing?.comments ?? '',
   })
   const [saving, setSaving] = useState(false)
 
   const field = (name: keyof typeof values) => ({
     name,
     value: values[name],
-    onChange: (event: ChangeEvent<HTMLInputElement>) =>
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setValues({ ...values, [name]: event.target.value }),
   })
 
@@ -43,9 +44,10 @@ export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
       kwh: values.kwh.trim().replace(',', '.'),
       cost: values.cost.trim().replace(',', '.'),
       ceme_card: isMobie(values.network) ? values.ceme_card.trim() || null : null,
+      comments: values.comments.trim() || null,
     })
     setSaving(false)
-    if (saved) setValues({ ...values, kwh: '', cost: '' })
+    if (saved) setValues({ ...values, kwh: '', cost: '', comments: '' })
   }
 
   return (
@@ -92,6 +94,10 @@ export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
             <input maxLength={100} list="ceme-cards" {...field('ceme_card')} />
           </label>
         )}
+        <label className="wide">
+          Comentários
+          <textarea rows={2} maxLength={1000} {...field('comments')} />
+        </label>
       </div>
       <Suggestions id="locations" values={options.locations} />
       <Suggestions id="networks" values={[...DEFAULT_NETWORKS, ...options.networks]} />

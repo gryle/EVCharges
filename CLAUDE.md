@@ -49,6 +49,7 @@ as dependências.
   cartão. O que sobra num mês transita para o seguinte; o que excede é descontado nele.
 - Os saldos calculam-se sempre a partir dos carregamentos, nunca se guardam. Contam todos os
   carregamentos do cartão, mesmo com o dashboard filtrado por local.
+- Os comentários são opcionais e não contam para decidir se um carregamento importado é repetido.
 - kWh e custo são `Decimal`/`NUMERIC`, nunca `float`, e viajam em JSON como texto.
 
 ## Convenções

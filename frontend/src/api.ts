@@ -6,10 +6,12 @@ export interface ChargeInput {
   location: string
   network: string
   ceme_card: string | null
+  comments: string | null
 }
 
 export interface Charge extends ChargeInput {
   id: number
+  cost_per_kwh: string
 }
 
 export const PAGE_SIZE = 50

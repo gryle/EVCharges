@@ -12,7 +12,7 @@ import {
 } from './api'
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
-import { formatCost, formatDate, formatKwh } from './format'
+import { formatCost, formatCostPerKwh, formatDate, formatKwh } from './format'
 import { ImportCharges } from './ImportCharges'
 
 const formatCount = (count: number) =>
@@ -154,10 +154,12 @@ export function App() {
                   {formatDate(charge.date)} · {charge.network}
                   {charge.ceme_card && ` · ${charge.ceme_card}`}
                 </span>
+                {charge.comments && <p className="comments">{charge.comments}</p>}
               </div>
               <div className="amounts">
                 <strong>{formatCost(charge.cost)}</strong>
                 <span>{formatKwh(charge.kwh)}</span>
+                <span>{formatCostPerKwh(charge.cost_per_kwh)}/kWh</span>
               </div>
               <div className="actions">
                 <button
