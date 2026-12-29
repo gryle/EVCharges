@@ -12,7 +12,8 @@ elétrico. O Nuno define o que quer; o Claude desenvolve.
 - `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API e
   `src/Shell.tsx` a navegação entre páginas.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
-  `/api`). Só o `frontend` publica uma porta.
+  `/api`). Só o `frontend` publica uma porta. `compose.override.example.yaml` é o exemplo para o
+  expor através do Traefik.
 
 ## Comandos
 
