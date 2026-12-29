@@ -1,5 +1,7 @@
 import pytest
 
+from app import stats as stats_module
+
 
 def add_charge(client, date, cost, kwh="10", card="Cartão A", network="Mobi.e", location="Lisboa"):
     response = client.post(
@@ -21,8 +23,9 @@ def add_budget(client, start_month, amount, card="Cartão A"):
     assert client.post("/api/budgets", json=budget).status_code == 201
 
 
-def get_stats(client, month, **filters):
-    response = client.get("/api/stats", params={"month": month, **filters})
+def get_stats(client, month=None, **filters):
+    params = filters if month is None else {"month": month, **filters}
+    response = client.get("/api/stats", params=params)
     assert response.status_code == 200
     return response.json()
 
@@ -60,6 +63,7 @@ def test_averages_are_weighted_by_energy(client):
     december = stats["months"][0]
     assert (december["kwh"], december["cost"]) == ("50.500", "15.00")
     assert december["cost_per_kwh"] == "0.2970"
+    assert (stats["kwh"], stats["cost"], stats["cost_per_kwh"]) == ("50.500", "15.00", "0.2970")
     assert stats["all_time_cost_per_kwh"] == "0.4478"
 
 
@@ -140,6 +144,45 @@ def test_budgets_add_up_and_follow_the_card_and_network_filters(client):
     assert december(ceme_card="Cartão A") == "-10.00"
     assert december(ceme_card="Cartão C") is None
     assert december(network="Tesla") is None
+
+
+@pytest.fixture
+def in_december_2026(monkeypatch):
+    monkeypatch.setattr(stats_module, "current_month", lambda: 2026 * 12 + 11)
+
+
+@pytest.mark.usefixtures("in_december_2026")
+def test_without_a_month_covers_all_of_them(client):
+    add_charge(client, "2025-06-15", "30.00", kwh="50")
+    add_charge(client, "2026-11-01", "10.00", kwh="10")
+    add_budget(client, "2026-10", "50.00")
+
+    stats = get_stats(client)
+    months = [month["month"] for month in stats["months"]]
+    assert (len(months), months[0], months[-1]) == (19, "2026-12", "2025-06")
+    assert (stats["kwh"], stats["cost"]) == ("60.000", "40.00")
+    assert stats["cost_per_kwh"] == stats["all_time_cost_per_kwh"] == "0.6667"
+    assert (stats["budget_month"], stats["budget_remaining"]) == ("2026-12", "140.00")
+
+    assert get_stats(client, location="Braga")["cost"] == "0.00"
+
+
+@pytest.mark.usefixtures("in_december_2026")
+def test_without_a_month_the_balance_is_the_current_one(client):
+    add_budget(client, "2026-12", "50.00")
+    add_charge(client, "2027-02-01", "20.00")
+
+    stats = get_stats(client)
+    assert [month["month"] for month in stats["months"]] == ["2027-02", "2027-01", "2026-12"]
+    assert (stats["budget_month"], stats["budget_remaining"]) == ("2026-12", "50.00")
+    assert stats["budgets"][0]["remaining"] == "50.00"
+
+
+@pytest.mark.usefixtures("in_december_2026")
+def test_without_a_month_or_charges(client):
+    stats = get_stats(client)
+    assert [month["month"] for month in stats["months"]] == ["2026-12"]
+    assert (stats["kwh"], stats["cost"], stats["cost_per_kwh"]) == ("0.000", "0.00", None)
 
 
 @pytest.mark.parametrize("month", ["", "2026", "2026-13", "0001-01"])

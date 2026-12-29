@@ -65,9 +65,16 @@ export interface BudgetStatus {
 }
 
 export interface Stats {
-  months: MonthStats[]
+  // In the chosen month or, without one, in all of them.
+  kwh: string
+  cost: string
+  cost_per_kwh: string | null
   all_time_cost_per_kwh: string | null
+  // The chosen month or, without one, the current one.
+  budget_month: string
+  budget_remaining: string | null
   budgets: BudgetStatus[]
+  months: MonthStats[] // newest first
 }
 
 export class ApiError extends Error {

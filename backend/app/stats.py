@@ -3,17 +3,18 @@
 import datetime
 from collections import defaultdict
 from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import extract, func, select
 
 from app.db import SessionDep
 from app.models import MOBIE, CemeBudget, Charge
-from app.schemas import BudgetStatus, ChargeFilters, Month, MonthStats, Stats, cost_per_kwh
+from app.schemas import BudgetStatus, ChargeFilters, MonthStats, Stats, cost_per_kwh
 
 router = APIRouter()
 
-MONTHS_SHOWN = 12
+MONTHS_BEFORE = 11  # shown along with the selected month
 ZERO = Decimal("0.00")
 
 # Months are counted from year 0, so that they can be compared and iterated as integers.
@@ -73,46 +74,57 @@ def budget_histories(
     return [budget_history(card, amounts[card], spent[card], last) for card in amounts]
 
 
+def current_month() -> int:
+    return month_number(datetime.date.today())
+
+
 @router.get("/api/stats", response_model=Stats)
-def get_stats(
-    session: SessionDep,
-    month: Month,
-    network: str | None = None,
-    ceme_card: str | None = None,
-    location: str | None = None,
-):
-    filters = ChargeFilters(network=network, ceme_card=ceme_card, location=location)
+def get_stats(filters: Annotated[ChargeFilters, Query()], session: SessionDep):
+    """Statistics of a month and the ones before it or, without a month, of all of them."""
     query = (
         select(CHARGE_MONTH, func.sum(Charge.kwh), func.sum(Charge.cost))
-        .where(*filters.conditions())
+        .where(*filters.model_copy(update={"month": None}).conditions())
         .group_by(CHARGE_MONTH)
     )
     totals = {int(number): (kwh, cost) for number, kwh, cost in session.execute(query)}
+    all_time_kwh = sum((kwh for kwh, _ in totals.values()), Decimal("0.000"))
+    all_time_cost = sum((cost for _, cost in totals.values()), ZERO)
+
+    if filters.month is not None:
+        selected = last = month_number(datetime.date.fromisoformat(f"{filters.month}-01"))
+        first = last - MONTHS_BEFORE
+        kwh, cost = totals.get(selected, (Decimal("0.000"), ZERO))
+    else:
+        # The balances are today's, even if there are charges with a later date.
+        selected = current_month()
+        first, last = min([selected, *totals]), max([selected, *totals])
+        kwh, cost = all_time_kwh, all_time_cost
 
     # A budget belongs to the card, so it counts all its charges whatever the location filter.
-    last = month_number(month)
-    applies = network is None or network == MOBIE
-    histories = budget_histories(session, last, ceme_card) if applies else []
+    applies = filters.network is None or filters.network == MOBIE
+    histories = budget_histories(session, last, filters.ceme_card) if applies else []
 
-    months = []
-    for number in range(last, last - MONTHS_SHOWN, -1):
-        kwh, cost = totals.get(number, (Decimal("0.000"), ZERO))
+    def budget_remaining(number: int) -> Decimal | None:
         balances = [history[number].remaining for history in histories if number in history]
-        months.append(
-            MonthStats(
-                month=month_date(number),
-                kwh=kwh,
-                cost=cost,
-                cost_per_kwh=cost_per_kwh(cost, kwh),
-                budget_remaining=sum(balances, ZERO) if balances else None,
-            )
+        return sum(balances, ZERO) if balances else None
+
+    def month_stats(number: int) -> MonthStats:
+        kwh, cost = totals.get(number, (Decimal("0.000"), ZERO))
+        return MonthStats(
+            month=month_date(number),
+            kwh=kwh,
+            cost=cost,
+            cost_per_kwh=cost_per_kwh(cost, kwh),
+            budget_remaining=budget_remaining(number),
         )
 
     return Stats(
-        months=months,
-        all_time_cost_per_kwh=cost_per_kwh(
-            sum((cost for _, cost in totals.values()), ZERO),
-            sum((kwh for kwh, _ in totals.values()), ZERO),
-        ),
-        budgets=[history[last] for history in histories if last in history],
+        kwh=kwh,
+        cost=cost,
+        cost_per_kwh=cost_per_kwh(cost, kwh),
+        all_time_cost_per_kwh=cost_per_kwh(all_time_cost, all_time_kwh),
+        budget_month=month_date(selected),
+        budget_remaining=budget_remaining(selected),
+        budgets=[history[selected] for history in histories if selected in history],
+        months=[month_stats(number) for number in range(last, first - 1, -1)],
     )

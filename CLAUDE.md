@@ -49,6 +49,10 @@ as dependências.
   cartão. O que sobra num mês transita para o seguinte; o que excede é descontado nele.
 - Os saldos calculam-se sempre a partir dos carregamentos, nunca se guardam. Contam todos os
   carregamentos do cartão, mesmo com o dashboard filtrado por local.
+- Sem mês escolhido, o dashboard mostra os totais e a tabela de todos os meses, e os plafonds do
+  mês atual.
+- Os filtros são os mesmos na lista e no dashboard (`ChargeFilterBar`) e não deixam combinar um
+  cartão CEME com uma rede que não seja Mobi.e.
 - Os comentários são opcionais e não contam para decidir se um carregamento importado é repetido.
 - Um CSV exportado tem de poder ser importado de novo sem perder nem alterar dados.
 - kWh e custo são `Decimal`/`NUMERIC`, nunca `float`, e viajam em JSON como texto.

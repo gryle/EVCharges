@@ -141,9 +141,16 @@ class BudgetStatus(BaseModel):
 
 
 class Stats(BaseModel):
-    months: list[MonthStats]  # newest first, starting with the requested month
+    # In the requested month or, without one, in all of them.
+    kwh: Decimal
+    cost: Decimal
+    cost_per_kwh: Decimal | None
     all_time_cost_per_kwh: Decimal | None
-    budgets: list[BudgetStatus]  # in the requested month
+    # The requested month or, without one, the current one.
+    budget_month: MonthOut
+    budget_remaining: Decimal | None
+    budgets: list[BudgetStatus]
+    months: list[MonthStats]  # newest first
 
 
 class ChargeFilters(BaseModel):
