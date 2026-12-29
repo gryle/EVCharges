@@ -7,8 +7,8 @@ elétrico. O Nuno define o que quer; o Claude desenvolve.
 
 - `backend/`: Python 3.13, FastAPI, SQLAlchemy 2, Alembic, psycopg 3; dependências com `uv`.
   `app/models.py` tem as tabelas, `app/schemas.py` a validação, `app/main.py` os endpoints dos
-  carregamentos, `app/csv_import.py` a importação de CSV, `app/budgets.py` os endpoints dos plafonds
-  e `app/stats.py` as estatísticas e os saldos.
+  carregamentos, `app/csv_import.py` e `app/csv_export.py` a importação e a exportação de CSV,
+  `app/budgets.py` os endpoints dos plafonds e `app/stats.py` as estatísticas e os saldos.
 - `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API e
   `src/Shell.tsx` a navegação entre páginas.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
@@ -50,6 +50,7 @@ as dependências.
 - Os saldos calculam-se sempre a partir dos carregamentos, nunca se guardam. Contam todos os
   carregamentos do cartão, mesmo com o dashboard filtrado por local.
 - Os comentários são opcionais e não contam para decidir se um carregamento importado é repetido.
+- Um CSV exportado tem de poder ser importado de novo sem perder nem alterar dados.
 - kWh e custo são `Decimal`/`NUMERIC`, nunca `float`, e viajam em JSON como texto.
 
 ## Convenções

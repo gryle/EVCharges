@@ -45,6 +45,14 @@ data;kwh;custo;local;rede;cartao_ceme;comentarios
   registados não são alterados.
 - O ficheiro pode ter até 10 MB, mais de 100 mil carregamentos.
 
+## Exportar carregamentos para CSV
+
+Na lista de carregamentos, **Exportar para CSV** descarrega todos os que correspondem aos filtros
+escolhidos, e não só os da página visível. Sem filtros, exporta tudo.
+
+O ficheiro abre diretamente no Excel em português e tem as mesmas colunas da importação, por isso
+pode ser importado de novo. Não inclui os plafonds: para uma cópia completa, ver a secção seguinte.
+
 ## Cópias de segurança
 
 Os dados ficam no volume Docker `evcharges_db-data`. `docker compose down` mantém-nos;

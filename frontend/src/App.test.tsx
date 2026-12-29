@@ -176,3 +176,22 @@ test('shows the imported charges', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Importar 1 carregamento' }))
   expect(await screen.findByRole('button', { name: 'Editar' })).toBeTruthy()
 })
+
+test('exports the charges that match the filters', async () => {
+  vi.mocked(listCharges).mockResolvedValue({ items: [charge], total: 1 })
+  render(<App />)
+  const link = await screen.findByRole('link', { name: 'Exportar para CSV' })
+  expect(link.getAttribute('href')).toBe('/api/charges/export')
+
+  await userEvent.selectOptions(screen.getByLabelText('Filtrar por mês'), '12/2026')
+  await userEvent.selectOptions(screen.getByLabelText('Filtrar por CEME'), 'Cartão A')
+  expect(link.getAttribute('href')).toBe(
+    '/api/charges/export?month=2026-12&ceme_card=Cart%C3%A3o+A',
+  )
+})
+
+test('has nothing to export without charges', async () => {
+  render(<App />)
+  await screen.findByText('Ainda não há carregamentos registados.')
+  expect(screen.queryByRole('link', { name: 'Exportar para CSV' })).toBeNull()
+})
