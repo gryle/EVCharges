@@ -30,6 +30,7 @@ beforeEach(() => {
     locations: [],
     networks: [],
     ceme_cards: [],
+    without_vehicle: 0,
   })
   vi.mocked(saveBudget).mockResolvedValue()
 })

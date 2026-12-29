@@ -1,4 +1,31 @@
+export interface User {
+  id: number
+  username: string
+}
+
+export interface Credentials {
+  username: string
+  password: string
+}
+
+export interface AuthStatus {
+  user: User | null
+  setup_required: boolean // there are no users yet
+  registration_open: boolean
+}
+
+export interface VehicleInput {
+  brand: string
+  model: string
+  plate: string
+}
+
+export interface Vehicle extends VehicleInput {
+  id: number
+}
+
 export interface ChargeInput {
+  vehicle_id: number
   date: string
   // Decimals travel as strings so they never lose precision.
   kwh: string
@@ -9,8 +36,9 @@ export interface ChargeInput {
   comments: string | null
 }
 
-export interface Charge extends ChargeInput {
+export interface Charge extends Omit<ChargeInput, 'vehicle_id'> {
   id: number
+  vehicle_id: number | null // null only in charges from before there were vehicles
   cost_per_kwh: string
 }
 
@@ -35,6 +63,7 @@ export interface ChargeOptions {
   locations: string[]
   networks: string[]
   ceme_cards: string[]
+  without_vehicle: number // how many charges
 }
 
 // Months travel as YYYY-MM.
@@ -92,10 +121,13 @@ export interface ImportReport {
   errors: { line: number; message: string }[]
 }
 
+// Sent to the window when the server no longer accepts the session.
+export const SESSION_ENDED = 'evcharges:session-ended'
+
 async function request(
   path: string,
   method = 'GET',
-  body?: ChargeInput | BudgetInput | File,
+  body?: ChargeInput | BudgetInput | VehicleInput | Credentials | { vehicle_id: number } | File,
 ): Promise<Response> {
   const isFile = body instanceof File
   const response = await fetch(`/api${path}`, {
@@ -104,9 +136,47 @@ async function request(
     body: isFile ? body : body && JSON.stringify(body),
   })
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(SESSION_ENDED))
+    }
     throw new ApiError(`${method} ${path}: ${response.status}`, response.status)
   }
   return response
+}
+
+export async function getAuthStatus(): Promise<AuthStatus> {
+  return (await request('/auth/status')).json()
+}
+
+export async function register(credentials: Credentials): Promise<void> {
+  await request('/auth/register', 'POST', credentials)
+}
+
+export async function login(credentials: Credentials): Promise<void> {
+  await request('/auth/login', 'POST', credentials)
+}
+
+export async function logout(): Promise<void> {
+  await request('/auth/logout', 'POST')
+}
+
+export async function listVehicles(): Promise<Vehicle[]> {
+  return (await request('/vehicles')).json()
+}
+
+export async function saveVehicle(vehicle: VehicleInput, id?: number): Promise<void> {
+  await (id === undefined
+    ? request('/vehicles', 'POST', vehicle)
+    : request(`/vehicles/${id}`, 'PUT', vehicle))
+}
+
+export async function deleteVehicle(id: number): Promise<void> {
+  await request(`/vehicles/${id}`, 'DELETE')
+}
+
+/** Gives the vehicle to every charge that has none. */
+export async function assignVehicle(vehicleId: number): Promise<void> {
+  await request('/charges/assign-vehicle', 'POST', { vehicle_id: vehicleId })
 }
 
 const activeFilters = (filters: ChargeFilters) =>
@@ -156,11 +226,15 @@ export async function deleteBudget(id: number): Promise<void> {
   await request(`/budgets/${id}`, 'DELETE')
 }
 
+// `vehicle` is the id of the vehicle of the rows without a plate, or empty.
+const importPath = (vehicle: string, dryRun: boolean) =>
+  `/charges/import?dry_run=${dryRun}${vehicle && `&vehicle_id=${vehicle}`}`
+
 /** Reports what importing the file would do, without registering anything. */
-export async function checkImport(file: File): Promise<ImportReport> {
-  return (await request('/charges/import?dry_run=true', 'POST', file)).json()
+export async function checkImport(file: File, vehicle: string): Promise<ImportReport> {
+  return (await request(importPath(vehicle, true), 'POST', file)).json()
 }
 
-export async function importCharges(file: File): Promise<ImportReport> {
-  return (await request('/charges/import', 'POST', file)).json()
+export async function importCharges(file: File, vehicle: string): Promise<ImportReport> {
+  return (await request(importPath(vehicle, false), 'POST', file)).json()
 }

@@ -14,16 +14,22 @@ HEADERS = {
     "network": "rede",
     "ceme_card": "cartao_ceme",
     "comments": "comentarios",
+    "vehicle_id": "matricula",
 }
 
 
-def export_charges(charges: Iterable[Charge]) -> bytes:
-    """A CSV that Excel in Portuguese opens directly and that the import reads back unchanged."""
+def export_charges(charges: Iterable[Charge], plates: dict[int, str]) -> bytes:
+    """A CSV that Excel in Portuguese opens directly and that the import reads back unchanged.
+
+    `plates` has the plate of each vehicle id.
+    """
     output = io.StringIO(newline="")
     writer = csv.writer(output, delimiter=";")
     writer.writerow(HEADERS.values())
     for charge in charges:
-        writer.writerow(format_value(getattr(charge, field)) for field in HEADERS)
+        values = {field: getattr(charge, field) for field in HEADERS}
+        values["vehicle_id"] = plates.get(charge.vehicle_id)
+        writer.writerow(format_value(value) for value in values.values())
     # Without the BOM, Excel does not recognise UTF-8.
     return output.getvalue().encode("utf-8-sig")
 

@@ -8,8 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import extract, func, select
 
+from app.auth import CurrentUser
 from app.db import SessionDep
-from app.models import MOBIE, CemeBudget, Charge
+from app.models import MOBIE, CemeBudget, Charge, User
 from app.schemas import BudgetStatus, ChargeFilters, MonthStats, Stats, cost_per_kwh
 
 router = APIRouter()
@@ -54,9 +55,9 @@ def budget_history(
 
 
 def budget_histories(
-    session: SessionDep, last: int, ceme_card: str | None
+    session: SessionDep, user: User, last: int, ceme_card: str | None
 ) -> list[dict[int, BudgetStatus]]:
-    budgets = select(CemeBudget).order_by(CemeBudget.ceme_card)
+    budgets = select(CemeBudget).where(CemeBudget.user_id == user.id).order_by(CemeBudget.ceme_card)
     if ceme_card is not None:
         budgets = budgets.where(CemeBudget.ceme_card == ceme_card)
     amounts: dict[str, dict[int, Decimal]] = defaultdict(dict)
@@ -66,7 +67,7 @@ def budget_histories(
     spent: dict[str, dict[int, Decimal]] = defaultdict(dict)
     for card, month, cost in session.execute(
         select(Charge.ceme_card, CHARGE_MONTH, func.sum(Charge.cost))
-        .where(Charge.ceme_card.in_(amounts))
+        .where(Charge.user_id == user.id, Charge.ceme_card.in_(amounts))
         .group_by(Charge.ceme_card, CHARGE_MONTH)
     ):
         spent[card][int(month)] = cost
@@ -79,11 +80,11 @@ def current_month() -> int:
 
 
 @router.get("/api/stats", response_model=Stats)
-def get_stats(filters: Annotated[ChargeFilters, Query()], session: SessionDep):
+def get_stats(filters: Annotated[ChargeFilters, Query()], session: SessionDep, user: CurrentUser):
     """Statistics of a month and the ones before it or, without a month, of all of them."""
     query = (
         select(CHARGE_MONTH, func.sum(Charge.kwh), func.sum(Charge.cost))
-        .where(*filters.model_copy(update={"month": None}).conditions())
+        .where(*filters.model_copy(update={"month": None}).conditions(user))
         .group_by(CHARGE_MONTH)
     )
     totals = {int(number): (kwh, cost) for number, kwh, cost in session.execute(query)}
@@ -102,7 +103,7 @@ def get_stats(filters: Annotated[ChargeFilters, Query()], session: SessionDep):
 
     # A budget belongs to the card, so it counts all its charges whatever the location filter.
     applies = filters.network is None or filters.network == MOBIE
-    histories = budget_histories(session, last, filters.ceme_card) if applies else []
+    histories = budget_histories(session, user, last, filters.ceme_card) if applies else []
 
     def budget_remaining(number: int) -> Decimal | None:
         balances = [history[number].remaining for history in histories if number in history]

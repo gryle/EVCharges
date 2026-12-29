@@ -42,6 +42,7 @@ beforeEach(() => {
     locations: ['Braga', 'Lisboa'],
     networks: ['Mobi.e', 'Tesla'],
     ceme_cards: ['Cartão A'],
+    without_vehicle: 0,
   })
 })
 

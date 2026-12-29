@@ -10,7 +10,7 @@ const options = {
   months: ['2026-12'],
   locations: ['Lisboa'],
   networks: ['Mobi.e', 'Tesla'],
-  ceme_cards: ['Cartão A'],
+  ceme_cards: ['Cartão A'], without_vehicle: 0,
 }
 
 function Bar() {

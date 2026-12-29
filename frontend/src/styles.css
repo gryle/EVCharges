@@ -364,3 +364,46 @@ tbody th {
 .import input {
   width: 100%;
 }
+
+.site-nav .account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.access {
+  max-width: 26rem;
+}
+
+.access .hint {
+  margin: 0 0 1rem;
+}
+
+.access .fields + .hint {
+  margin: 0.75rem 0 0;
+}
+
+.notice {
+  max-width: 48rem;
+  margin: 1rem auto;
+  padding: 0 1rem;
+}
+
+main > .card a {
+  color: var(--accent);
+}
+
+.assign {
+  margin-top: 1rem;
+}
+
+.import label + label {
+  margin-top: 0.8rem;
+}
+
+form + .charges {
+  margin-top: 1rem;
+}

@@ -2,14 +2,15 @@ import csv
 import datetime
 import io
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
+from typing import NamedTuple
 
 from pydantic import ValidationError
 from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
-from app.models import Charge
-from app.schemas import ChargeIn, ImportReport, RowError
+from app.models import Charge, User, Vehicle
+from app.schemas import ChargeIn, ImportReport, RowError, canonical_plate
 
 # Normalised header -> charge field. The labels used in the app's form are accepted too.
 COLUMNS = {
@@ -22,10 +23,13 @@ COLUMNS = {
     "ceme": "ceme_card",
     "comentarios": "comments",
     "comentario": "comments",
+    "matricula": "plate",
+    "veiculo": "plate",
 }
 REQUIRED = {"date": "data", "kwh": "kwh", "cost": "custo", "location": "local", "network": "rede"}
 DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")
 MESSAGES = {
+    "vehicle_id": "matrícula em falta ou de um veículo que não está registado",
     "date": "data inválida (use AAAA-MM-DD ou DD/MM/AAAA)",
     "kwh": "kWh tem de ser um número maior que zero, com até 3 casas decimais",
     "cost": "custo tem de ser um número igual ou maior que zero, com até 2 casas decimais",
@@ -42,28 +46,44 @@ class InvalidFile(Exception):
         self.error = RowError(line=line, message=message)
 
 
-def import_charges(session: Session, content: bytes, *, dry_run: bool) -> ImportReport:
-    """Import every row or none. Charges that are already registered are left out."""
+class Row(NamedTuple):
+    charge: ChargeIn
+    has_plate: bool  # otherwise the vehicle is the one chosen for the whole file
+
+
+def import_charges(
+    session: Session, user: User, content: bytes, *, vehicle_id: int | None, dry_run: bool
+) -> ImportReport:
+    """Import every row or none. Charges that are already registered are left out.
+
+    `vehicle_id` is the vehicle of the rows without a plate.
+    """
+    query = select(Vehicle.plate, Vehicle.id).where(Vehicle.user_id == user.id)
+    vehicles = {plate: vehicle for plate, vehicle in session.execute(query)}
     try:
-        charges, errors = parse(content)
+        rows, errors = parse(content, vehicles, vehicle_id)
     except InvalidFile as invalid:
-        charges, errors = [], [invalid.error]
+        rows, errors = [], [invalid.error]
     if errors:
         return ImportReport(new=0, duplicates=0, errors=errors)
 
-    new = without_registered(session, charges)
+    new = without_registered(session, user, rows)
     if new and not dry_run:
-        session.execute(insert(Charge), [charge.model_dump() for charge in new])
+        session.execute(
+            insert(Charge), [{"user_id": user.id, **charge.model_dump()} for charge in new]
+        )
         session.commit()
-    return ImportReport(new=len(new), duplicates=len(charges) - len(new), errors=[])
+    return ImportReport(new=len(new), duplicates=len(rows) - len(new), errors=[])
 
 
-def parse(content: bytes) -> tuple[list[ChargeIn], list[RowError]]:
+def parse(
+    content: bytes, vehicles: dict[str, int], vehicle_id: int | None
+) -> tuple[list[Row], list[RowError]]:
     text = decode(content)
     # strict, so that an unclosed quote is an error instead of swallowing the rows after it.
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter(text), strict=True)
     fields: list[str | None] | None = None
-    charges, errors = [], []
+    rows, errors = [], []
     try:
         for row in reader:
             if not any(cell.strip() for cell in row):
@@ -72,16 +92,16 @@ def parse(content: bytes) -> tuple[list[ChargeIn], list[RowError]]:
                 fields = parse_header(row, reader.line_num)
                 continue
             try:
-                charges.append(parse_row(fields, row))
+                rows.append(parse_row(fields, row, vehicles, vehicle_id))
             except ValueError as error:
                 errors.append(RowError(line=reader.line_num, message=describe(error)))
     except csv.Error as error:
         raise InvalidFile(reader.line_num, "aspas mal fechadas ou texto inválido") from error
     if fields is None:
         raise InvalidFile(1, "o ficheiro está vazio")
-    if not charges and not errors:
+    if not rows and not errors:
         raise InvalidFile(1, "o ficheiro só tem o cabeçalho")
-    return charges, errors
+    return rows, errors
 
 
 def decode(content: bytes) -> str:
@@ -123,19 +143,24 @@ def normalise(name: str) -> str:
     return "".join(char for char in decomposed if char.isascii() and char.isalnum())
 
 
-def parse_row(fields: list[str | None], row: list[str]) -> ChargeIn:
+def parse_row(
+    fields: list[str | None], row: list[str], vehicles: dict[str, int], vehicle_id: int | None
+) -> Row:
     # Typically an unquoted decimal comma in a comma-separated file, which shifts the values.
     if len(row) > len(fields):
         raise ValueError("a linha tem mais colunas do que o cabeçalho")
     values = {field: cell.strip() for field, cell in zip(fields, row, strict=False) if field}
-    return ChargeIn.model_validate(
+    plate = canonical_plate(values.pop("plate", ""))
+    charge = ChargeIn.model_validate(
         {
             **values,
+            "vehicle_id": vehicles.get(plate) if plate else vehicle_id,
             "date": parse_date(values.get("date", "")),
             "kwh": parse_decimal(values.get("kwh", "")),
             "cost": parse_decimal(values.get("cost", "").removesuffix("€")),
         }
     )
+    return Row(charge, bool(plate))
 
 
 def parse_date(value: str) -> datetime.date | None:
@@ -160,24 +185,34 @@ def describe(error: ValueError) -> str:
     )
 
 
-def without_registered(session: Session, charges: list[ChargeIn]) -> list[ChargeIn]:
+def without_registered(session: Session, user: User, rows: list[Row]) -> list[ChargeIn]:
     """Counts equal charges, so two identical rows in a file are both kept the first time.
 
     Comments do not count: importing a file again must not duplicate a charge commented since.
+    A vehicle missing on either side matches any other, since it may have been chosen later.
     """
-    dates = [charge.date for charge in charges]
-    columns = [getattr(Charge, field) for field in ChargeIn.model_fields if field != "comments"]
-    registered = Counter(
-        tuple(row)
-        for row in session.execute(
-            select(*columns).where(Charge.date.between(min(dates), max(dates)))
+    dates = [row.charge.date for row in rows]
+    ignored = {"comments", "vehicle_id"}
+    columns = [getattr(Charge, field) for field in ChargeIn.model_fields if field not in ignored]
+    # Equal charges by vehicle.
+    registered: dict[tuple, Counter[int | None]] = defaultdict(Counter)
+    for vehicle_id, *key in session.execute(
+        select(Charge.vehicle_id, *columns).where(
+            Charge.user_id == user.id, Charge.date.between(min(dates), max(dates))
         )
-    )
-    new = []
-    for charge in charges:
-        key = tuple(charge.model_dump(exclude={"comments"}).values())
-        if registered[key]:
-            registered[key] -= 1
-        else:
-            new.append(charge)
-    return new
+    ):
+        registered[tuple(key)][vehicle_id] += 1
+
+    def is_registered(row: Row) -> bool:
+        vehicles = registered[tuple(row.charge.model_dump(exclude=ignored).values())]
+        candidates = [row.charge.vehicle_id, None, *([] if row.has_plate else list(vehicles))]
+        for vehicle_id in candidates:
+            if vehicles[vehicle_id]:
+                vehicles[vehicle_id] -= 1
+                return True
+        return False
+
+    # Rows with a plate go first, so that the others do not take their match.
+    order = sorted(range(len(rows)), key=lambda index: not rows[index].has_plate)
+    duplicates = {index for index in order if is_registered(rows[index])}
+    return [row.charge for index, row in enumerate(rows) if index not in duplicates]
