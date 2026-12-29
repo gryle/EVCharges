@@ -15,6 +15,7 @@ import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
 import { formatCost, formatCostPerKwh, formatDate, formatKwh } from './format'
 import { ImportCharges } from './ImportCharges'
+import { Pages } from './Pages'
 
 const formatCount = (count: number) =>
   `${count.toLocaleString('pt-PT')} ${count === 1 ? 'carregamento' : 'carregamentos'}`
@@ -183,24 +184,13 @@ export function App() {
             </li>
           ))}
         </ul>
-        {page && page.total > PAGE_SIZE && (
-          <nav className="pages" aria-label="Páginas">
-            <button
-              disabled={loading || query.offset === 0}
-              onClick={() => goTo(query.offset - PAGE_SIZE)}
-            >
-              Anterior
-            </button>
-            <span>
-              Página {query.offset / PAGE_SIZE + 1} de {Math.ceil(page.total / PAGE_SIZE)}
-            </span>
-            <button
-              disabled={loading || query.offset + PAGE_SIZE >= page.total}
-              onClick={() => goTo(query.offset + PAGE_SIZE)}
-            >
-              Seguinte
-            </button>
-          </nav>
+        {page && (
+          <Pages
+            page={query.offset / PAGE_SIZE}
+            count={Math.ceil(page.total / PAGE_SIZE)}
+            disabled={loading}
+            onChange={(number) => goTo(number * PAGE_SIZE)}
+          />
         )}
       </section>
     </main>

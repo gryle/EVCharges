@@ -4,7 +4,7 @@ import type { Charge, ChargeInput, ChargeOptions } from './api'
 const DEFAULT_NETWORKS = ['Mobi.e', 'Tesla', 'Continente']
 
 // Same rule as canonical_network in backend/app/schemas.py.
-const isMobie = (network: string) =>
+export const isMobie = (network: string) =>
   network.trim().toLowerCase().replaceAll('.', '') === 'mobie'
 
 // sv-SE formats dates as YYYY-MM-DD, in local time.

@@ -84,7 +84,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+select:disabled {
   opacity: 0.6;
 }
 
@@ -216,10 +217,6 @@ form .actions {
   border-color: var(--accent);
   font-weight: 600;
   color: var(--text);
-}
-
-.stats-filters {
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 
 .month-fields {

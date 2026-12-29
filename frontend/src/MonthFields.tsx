@@ -6,13 +6,13 @@ const MONTH_NAMES = Array.from({ length: 12 }, (_, month) =>
 const FIRST_YEAR = 2010
 
 interface Props {
-  label?: string
+  label: string
   value: string // YYYY-MM
   onChange: (month: string) => void
 }
 
 // Two selects, because Firefox and Safari have no picker for <input type="month">.
-export function MonthFields({ label = 'Mês', value, onChange }: Props) {
+export function MonthFields({ label, value, onChange }: Props) {
   const [year = '', month = ''] = value.split('-')
   const lastYear = Number(currentMonth().slice(0, 4)) + 1
   const years = Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, i) => String(lastYear - i))

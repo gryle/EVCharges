@@ -1,4 +1,5 @@
 import type { ChargeFilters, ChargeOptions } from './api'
+import { isMobie } from './ChargeForm'
 
 export const NO_FILTERS: ChargeFilters = { month: '', location: '', network: '', ceme_card: '' }
 
@@ -11,11 +12,19 @@ interface Props {
 }
 
 export function ChargeFilterBar({ filters, options, onChange }: Props) {
+  // Only Mobi.e charges have a CEME card.
+  const allowsCeme = (network: string) => network === '' || isMobie(network)
+
+  function change(name: keyof ChargeFilters, value: string) {
+    const changed = { ...filters, [name]: value }
+    onChange(allowsCeme(changed.network) ? changed : { ...changed, ceme_card: '' })
+  }
+
   const select = (
     name: keyof ChargeFilters,
     label: string,
     values: string[],
-    format = (value: string) => value,
+    { format = (value: string) => value, disabled = false, all = 'Todos' } = {},
   ) => {
     // Keep the active filter visible even after its last charge is gone.
     const active = filters[name]
@@ -25,9 +34,10 @@ export function ChargeFilterBar({ filters, options, onChange }: Props) {
         {label}
         <select
           value={active}
-          onChange={(event) => onChange({ ...filters, [name]: event.target.value })}
+          disabled={disabled}
+          onChange={(event) => change(name, event.target.value)}
         >
-          <option value="">Todos</option>
+          <option value="">{all}</option>
           {choices.map((value) => (
             <option key={value} value={value}>
               {format(value)}
@@ -40,10 +50,13 @@ export function ChargeFilterBar({ filters, options, onChange }: Props) {
 
   return (
     <div className="filters" role="group" aria-label="Filtros">
-      {select('month', 'Filtrar por mês', options.months, formatMonth)}
+      {select('month', 'Filtrar por mês', options.months, { format: formatMonth })}
       {select('location', 'Filtrar por local', options.locations)}
       {select('network', 'Filtrar por rede', options.networks)}
-      {select('ceme_card', 'Filtrar por CEME', options.ceme_cards)}
+      {select('ceme_card', 'Filtrar por CEME', options.ceme_cards, {
+        disabled: !allowsCeme(filters.network),
+        all: allowsCeme(filters.network) ? 'Todos' : 'Só Mobi.e',
+      })}
       {Object.values(filters).some(Boolean) && (
         <button onClick={() => onChange(NO_FILTERS)}>Limpar filtros</button>
       )}

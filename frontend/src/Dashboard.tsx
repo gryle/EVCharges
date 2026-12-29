@@ -1,24 +1,23 @@
 import { useEffect, useState } from 'react'
 import { getStats, listOptions, type ChargeFilters, type ChargeOptions, type Stats } from './api'
-import { currentMonth, formatCost, formatCostPerKwh, formatMonth, formatNumber, formatShortMonth } from './format'
-import { MonthFields } from './MonthFields'
+import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
+import { formatCost, formatCostPerKwh, formatMonth, formatNumber, formatShortMonth } from './format'
+import { Pages } from './Pages'
 
 const NONE = '—'
+const MONTHS_PER_PAGE = 12
 
 export function Dashboard() {
-  const [filters, setFilters] = useState<ChargeFilters>({
-    month: currentMonth(),
-    network: '',
-    ceme_card: '',
-    location: '',
-  })
+  const [filters, setFilters] = useState(NO_FILTERS)
   const [options, setOptions] = useState<ChargeOptions>({
     months: [],
     locations: [],
     networks: [],
     ceme_cards: [],
   })
-  const [stats, setStats] = useState<Stats | null>(null)
+  // The filters are kept with their statistics, since newer ones may still be loading.
+  const [answer, setAnswer] = useState<{ filters: ChargeFilters; stats: Stats } | null>(null)
+  const [page, setPage] = useState(0)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -29,14 +28,14 @@ export function Dashboard() {
     // Ignores answers that arrive after the filters have changed again.
     let current = true
     getStats(filters).then(
-      (loaded) => {
+      (stats) => {
         if (!current) return
-        setStats(loaded)
+        setAnswer({ filters, stats })
         setError('')
       },
       () => {
         if (!current) return
-        setStats(null)
+        setAnswer(null)
         setError('Não foi possível carregar as estatísticas.')
       },
     )
@@ -45,53 +44,46 @@ export function Dashboard() {
     }
   }, [filters])
 
-  const select = (label: string, name: keyof ChargeFilters, all: string, values: string[]) => (
-    <label>
-      {label}
-      <select
-        value={filters[name]}
-        onChange={(event) => setFilters({ ...filters, [name]: event.target.value })}
-      >
-        <option value="">{all}</option>
-        {values.map((value) => (
-          <option key={value}>{value}</option>
-        ))}
-      </select>
-    </label>
-  )
-
   return (
     <main>
       <h1>Dashboard</h1>
-      <div className="card fields stats-filters">
-        <MonthFields
-          value={filters.month}
-          onChange={(month) => setFilters({ ...filters, month })}
-        />
-        {select('Rede', 'network', 'Todas', options.networks)}
-        {select('Cartão CEME', 'ceme_card', 'Todos', options.ceme_cards)}
-        {select('Local', 'location', 'Todos', options.locations)}
-      </div>
+      <ChargeFilterBar
+        filters={filters}
+        options={options}
+        onChange={(changed) => {
+          setFilters(changed)
+          setPage(0)
+        }}
+      />
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {stats && <Results stats={stats} byLocation={filters.location !== ''} />}
+      {answer && <Results {...answer} page={page} onPage={setPage} />}
     </main>
   )
 }
 
-function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
-  const month = stats.months[0]
-  if (!month) return null
+interface ResultsProps {
+  filters: ChargeFilters
+  stats: Stats
+  page: number
+  onPage: (page: number) => void
+}
+
+function Results({ filters, stats, page, onPage }: ResultsProps) {
+  // Over all pages, so that the bars can be compared between them.
   const highestCost = Math.max(...stats.months.map(({ cost }) => Number(cost)))
 
   const tiles = [
-    ['kWh', formatNumber(month.kwh)],
-    ['Custo', formatCost(month.cost)],
-    ['Plafond remanescente', month.budget_remaining && formatCost(month.budget_remaining)],
-    ['Custo/kWh no mês', month.cost_per_kwh && formatCostPerKwh(month.cost_per_kwh)],
+    ['kWh', formatNumber(stats.kwh)],
+    ['Custo', formatCost(stats.cost)],
+    ['Plafond remanescente', stats.budget_remaining && formatCost(stats.budget_remaining)],
+    // Without a month it would be the same as the next one.
+    ...(filters.month
+      ? [['Custo/kWh no mês', stats.cost_per_kwh && formatCostPerKwh(stats.cost_per_kwh)]]
+      : []),
     [
       'Custo/kWh desde sempre',
       stats.all_time_cost_per_kwh && formatCostPerKwh(stats.all_time_cost_per_kwh),
@@ -111,7 +103,7 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
 
       {stats.budgets.length > 0 && (
         <section className="stats-section">
-          <h2>Plafonds em {formatMonth(month.month)}</h2>
+          <h2>Plafonds em {formatMonth(stats.budget_month)}</h2>
           <ul className="charges">
             {stats.budgets.map((budget) => (
               <li key={budget.ceme_card} className="card">
@@ -136,7 +128,7 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
               </li>
             ))}
           </ul>
-          {byLocation && (
+          {filters.location && (
             <p className="hint">
               O plafond é do cartão, por isso conta os carregamentos de todos os locais.
             </p>
@@ -145,7 +137,7 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
       )}
 
       <section className="stats-section">
-        <h2>12 meses até {formatMonth(month.month)}</h2>
+        <h2>{filters.month ? `12 meses até ${formatMonth(filters.month)}` : 'Todos os meses'}</h2>
         <div className="card table">
           <table>
             <thead>
@@ -159,7 +151,7 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
               </tr>
             </thead>
             <tbody>
-              {stats.months.map((row) => (
+              {stats.months.slice(page * MONTHS_PER_PAGE, (page + 1) * MONTHS_PER_PAGE).map((row) => (
                 <tr key={row.month}>
                   <th scope="row">{formatShortMonth(row.month)}</th>
                   <td>{formatNumber(row.kwh)}</td>
@@ -176,6 +168,11 @@ function Results({ stats, byLocation }: { stats: Stats; byLocation: boolean }) {
             </tbody>
           </table>
         </div>
+        <Pages
+          page={page}
+          count={Math.ceil(stats.months.length / MONTHS_PER_PAGE)}
+          onChange={onPage}
+        />
       </section>
     </>
   )
