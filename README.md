@@ -21,6 +21,20 @@ A aplicação **não tem login**, por isso só fica acessível no próprio compu
 noutros dispositivos da rede local, por exemplo no telemóvel, definir `APP_BIND=0.0.0.0` no
 `.env`. Não a expor à Internet sem acrescentar autenticação.
 
+### Atrás do Traefik
+
+Se já houver um Traefik no servidor, ligado a uma rede Docker externa chamada `proxy`:
+
+1. Copiar `compose.override.example.yaml` para `compose.override.yaml` e ajustar os nomes do
+   entrypoint e do certificate resolver aos da configuração do Traefik.
+2. Definir `APP_HOST` no `.env` com o domínio da aplicação.
+3. Correr `docker compose up --build --detach`.
+
+O frontend deixa de publicar uma porta, por isso `APP_BIND` e `APP_PORT` deixam de ter efeito. É
+preciso o Docker Compose 2.20.3 ou mais recente: versões antigas ignoram a remoção da porta sem dar
+erro. Se o Traefik for acessível a partir da Internet, acrescentar um middleware de autenticação; o
+ficheiro tem um exemplo comentado.
+
 ## Importar carregamentos de um CSV
 
 Em **Importar de CSV**, escolher o ficheiro. A aplicação mostra quantos carregamentos são novos e

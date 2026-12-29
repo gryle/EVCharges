@@ -1,0 +1,31 @@
+# Exemplo para expor a aplicação através de um Traefik que já corre neste servidor.
+# Copiar para compose.override.yaml, que o Docker Compose junta sozinho ao compose.yaml, e definir
+# APP_HOST no ficheiro .env.
+#
+# A aplicação não tem login: se o Traefik for acessível a partir da Internet, acrescentar
+# autenticação (ver o label "middlewares").
+
+services:
+  frontend:
+    # Só o Traefik chega ao frontend: deixa de haver uma porta publicada no servidor.
+    ports: !reset []
+    networks:
+      - default # para chegar ao backend
+      - proxy
+    labels:
+      traefik.enable: "true"
+      # O frontend está em duas redes: o Traefik tem de usar a que partilha com ele.
+      traefik.docker.network: proxy
+      traefik.http.routers.evcharges.rule: Host(`${APP_HOST:?definir APP_HOST no ficheiro .env}`)
+      # Nome do entrypoint HTTPS na configuração do Traefik.
+      traefik.http.routers.evcharges.entrypoints: websecure
+      traefik.http.routers.evcharges.tls: "true"
+      # Nome do certificate resolver e do middleware de autenticação, se existirem no Traefik.
+      # traefik.http.routers.evcharges.tls.certresolver: letsencrypt
+      # traefik.http.routers.evcharges.middlewares: auth@file
+      traefik.http.services.evcharges.loadbalancer.server.port: "80"
+
+networks:
+  # Rede do Traefik, que já tem de existir: docker network create proxy
+  proxy:
+    external: true
