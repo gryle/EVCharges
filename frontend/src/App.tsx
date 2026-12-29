@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   deleteCharge,
+  exportUrl,
   listCharges,
   listOptions,
   PAGE_SIZE,
@@ -137,13 +138,20 @@ export function App() {
           onChange={(filters) => setQuery({ filters, offset: 0 })}
         />
         {page && (
-          <p className="empty" role="status">
-            {page.total > 0
-              ? formatCount(page.total)
-              : filtered
-                ? 'Nenhum carregamento corresponde aos filtros.'
-                : 'Ainda não há carregamentos registados.'}
-          </p>
+          <div className="summary">
+            <p className="empty" role="status">
+              {page.total > 0
+                ? formatCount(page.total)
+                : filtered
+                  ? 'Nenhum carregamento corresponde aos filtros.'
+                  : 'Ainda não há carregamentos registados.'}
+            </p>
+            {page.total > 0 && (
+              <a href={exportUrl(query.filters)} download>
+                Exportar para CSV
+              </a>
+            )}
+          </div>
         )}
         <ul className="charges">
           {page?.items.map((charge) => (

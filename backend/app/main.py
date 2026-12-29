@@ -4,10 +4,12 @@ from fastapi import Body, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy import func, select, text
 
 from app import budgets, stats
+from app.csv_export import export_charges
 from app.csv_import import import_charges
 from app.db import SessionDep
 from app.models import Charge
 from app.schemas import (
+    ChargeFilters,
     ChargeIn,
     ChargeOptions,
     ChargeOut,
@@ -63,6 +65,19 @@ def list_charge_options(session: SessionDep):
         "networks": sorted(distinct(Charge.network)),
         "ceme_cards": sorted(distinct(Charge.ceme_card)),
     }
+
+
+@app.get("/api/charges/export", response_class=Response)
+def export_csv(filters: Annotated[ChargeFilters, Query()], session: SessionDep) -> Response:
+    """Every charge that matches the filters, oldest first so that importing keeps their order."""
+    charges = session.scalars(
+        select(Charge).where(*filters.conditions()).order_by(Charge.date, Charge.id)
+    )
+    return Response(
+        export_charges(charges),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="carregamentos.csv"'},
+    )
 
 
 @app.post("/api/charges", response_model=ChargeOut, status_code=status.HTTP_201_CREATED)

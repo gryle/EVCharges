@@ -102,9 +102,18 @@ async function request(
   return response
 }
 
+const activeFilters = (filters: ChargeFilters) =>
+  Object.entries(filters).filter(([, value]) => value)
+
+/** The address of a CSV with every charge that matches the filters, for a download link. */
+export const exportUrl = (filters: ChargeFilters) => {
+  const params = new URLSearchParams(activeFilters(filters)).toString()
+  return `/api/charges/export${params && `?${params}`}`
+}
+
 export async function listCharges(filters: ChargeFilters, offset: number): Promise<ChargePage> {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) })
-  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value)
+  for (const [name, value] of activeFilters(filters)) params.set(name, value)
   return (await request(`/charges?${params}`)).json()
 }
 
@@ -123,8 +132,7 @@ export async function deleteCharge(id: number): Promise<void> {
 }
 
 export async function getStats(filters: ChargeFilters): Promise<Stats> {
-  const set = Object.entries(filters).filter(([, value]) => value)
-  return (await request(`/stats?${new URLSearchParams(set)}`)).json()
+  return (await request(`/stats?${new URLSearchParams(activeFilters(filters))}`)).json()
 }
 
 export async function listBudgets(): Promise<Budget[]> {
