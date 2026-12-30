@@ -4,7 +4,6 @@ import { App } from './App'
 import { Budgets } from './Budgets'
 import { Dashboard } from './Dashboard'
 import { useI18n, type Messages } from './i18n'
-import { LanguageSelect } from './LanguageSelect'
 import { Vehicles } from './Vehicles'
 
 interface Page {
@@ -57,7 +56,6 @@ export function Shell({ username, onLogout }: Props) {
           >
             {username}
           </a>
-          <LanguageSelect />
           <button onClick={onLogout}>{t.auth.logout}</button>
         </span>
       </nav>

@@ -34,9 +34,9 @@ def test_first_user_has_to_register(anonymous):
 
     response = anonymous.post("/api/auth/register", json=CREDENTIALS)
     assert response.status_code == 201
-    assert response.json() == {"id": 1, "username": "nuno"}
+    assert response.json() == {"id": 1, "username": "nuno", "language": None}
     assert status(anonymous) == {
-        "user": {"id": 1, "username": "nuno"},
+        "user": {"id": 1, "username": "nuno", "language": None},
         "setup_required": False,
         "registration_open": True,
     }
@@ -118,6 +118,17 @@ def test_change_password_needs_the_current_one_and_a_valid_new_one(client):
     assert change_password(client, CREDENTIALS["password"], "1234567") == 422
     assert elsewhere.get("/api/charges").status_code == 200
     assert client.post("/api/auth/login", json=CREDENTIALS).status_code == 200
+
+
+def test_language_belongs_to_the_user(client, other):
+    assert client.put("/api/auth/language", json={"language": "de"}).status_code == 204
+    assert client.put("/api/auth/language", json={"language": "it"}).status_code == 422
+    assert status(client)["user"]["language"] == "de"
+    assert status(other)["user"]["language"] is None
+
+    elsewhere = TestClient(app)
+    assert elsewhere.put("/api/auth/language", json={"language": "de"}).status_code == 401
+    assert elsewhere.post("/api/auth/login", json=CREDENTIALS).json()["language"] == "de"
 
 
 def test_session_expires(client):

@@ -89,11 +89,20 @@ class PasswordChange(BaseModel):
     new_password: NewPassword
 
 
+# The same as LANGUAGES in frontend/src/i18n.tsx.
+Language = Literal["pt", "en", "es", "fr", "de"]
+
+
+class LanguageChoice(BaseModel):
+    language: Language
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     username: str
+    language: Language | None  # None until the user chooses one
 
 
 class AuthStatus(BaseModel):

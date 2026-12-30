@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from app.config import settings
 from app.db import SessionDep
 from app.models import CemeBudget, Charge, User, UserSession
-from app.schemas import AuthStatus, Credentials, PasswordChange, UserOut
+from app.schemas import AuthStatus, Credentials, LanguageChoice, PasswordChange, UserOut
 
 router = APIRouter(prefix="/api/auth")
 
@@ -150,6 +150,12 @@ def change_password(
     user.password_hash = hash_password(data.new_password)
     session.execute(delete(UserSession).where(UserSession.user_id == user.id))
     start_session(session, user, request, response)
+    session.commit()
+
+
+@router.put("/language", status_code=status.HTTP_204_NO_CONTENT)
+def change_language(data: LanguageChoice, session: SessionDep, user: CurrentUser) -> None:
+    user.language = data.language
     session.commit()
 
 

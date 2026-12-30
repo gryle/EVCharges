@@ -41,9 +41,11 @@ Convém fazer antes uma [cópia de segurança](#cópias-de-segurança).
 
 ### Língua
 
-A aplicação abre na primeira língua do browser que suporta ou, se não suportar nenhuma, em português.
-A língua muda-se no topo da página e fica guardada nesse browser, não na conta. Os ficheiros CSV são
-iguais em todas as línguas, com os nomes das colunas em português.
+Cada utilizador escolhe a sua língua na página da conta, que se abre com o nome do utilizador no topo
+da página. A escolha fica guardada na conta e vale em todos os dispositivos. No login, e enquanto o
+utilizador não escolher, a aplicação usa a primeira língua do browser que suporta ou, se não suportar
+nenhuma, português. Os ficheiros CSV são iguais em todas as línguas, com os nomes das colunas em
+português.
 
 ### Atrás do Traefik
 

@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ApiError, getAuthStatus, login, logout, register, SESSION_ENDED, type AuthStatus } from './api'
 import { useI18n, type ErrorKey } from './i18n'
-import { LanguageSelect } from './LanguageSelect'
 import { Shell } from './Shell'
 
 /** Shows the application only to a logged in user; without any users, asks for the first one. */
 export function Auth() {
-  const { t } = useI18n()
+  const { t, setLanguage } = useI18n()
   const [status, setStatus] = useState<AuthStatus | null>(null)
   const [error, setError] = useState<ErrorKey | null>(null)
 
@@ -15,11 +14,12 @@ export function Auth() {
       getAuthStatus().then(
         (result) => {
           setStatus(result)
+          setLanguage(result.user?.language ?? null)
           setError(null)
         },
         () => setError('server'),
       ),
-    [],
+    [setLanguage],
   )
 
   useEffect(() => {
@@ -87,10 +87,7 @@ function AccessForm({ status, onEntered }: FormProps) {
 
   return (
     <main className="access">
-      <header>
-        <h1>EVCharges</h1>
-        <LanguageSelect />
-      </header>
+      <h1>EVCharges</h1>
       <form className="card" onSubmit={submit}>
         <h2>{registering ? t.auth.register : t.auth.login}</h2>
         {status.setup_required && (
