@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ApiError, getAuthStatus, login } from './api'
+import { ApiError, changeLanguage, changePassword, getAuthStatus, logout } from './api'
 import { Auth } from './Auth'
 import { createFormat } from './format'
 import { I18nProvider, LANGUAGES } from './i18n'
@@ -12,7 +12,6 @@ const browserPrefers = (...languages: string[]) =>
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages)
 
 beforeEach(() => {
-  localStorage.clear()
   vi.mocked(getAuthStatus).mockResolvedValue({
     user: null,
     setup_required: false,
@@ -43,24 +42,44 @@ test.each([
   expect(document.documentElement.lang).toBe(lang)
 })
 
-test('changes the language, errors included, and remembers it', async () => {
-  browserPrefers('pt-PT')
-  vi.mocked(login).mockRejectedValue(new ApiError('unauthorized', 401))
-  open()
-  await userEvent.type(await screen.findByLabelText('Utilizador'), 'nuno')
-  await userEvent.type(screen.getByLabelText('Password'), 'uma password')
-  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
-  await screen.findByText('Utilizador ou password errados.')
+const LOGGED_IN = {
+  user: { id: 1, username: 'nuno', language: 'fr' as const },
+  setup_required: false,
+  registration_open: true,
+}
 
-  await userEvent.selectOptions(screen.getByLabelText('Língua'), 'English')
-  expect(screen.getByRole('alert').textContent).toBe('Wrong username or password.')
+test('follows the user while logged in and the browser otherwise', async () => {
+  browserPrefers('de')
+  window.location.hash = '#conta'
+  vi.mocked(getAuthStatus).mockResolvedValueOnce(LOGGED_IN)
+  vi.mocked(logout).mockResolvedValue()
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }))
+  expect(await screen.findByRole('button', { name: 'Anmelden' })).toBeTruthy()
+})
+
+test('changes the language of the user, errors included', async () => {
+  window.location.hash = '#conta'
+  vi.mocked(getAuthStatus).mockResolvedValue(LOGGED_IN)
+  vi.mocked(changePassword).mockRejectedValue(new ApiError('forbidden', 403))
+  vi.mocked(changeLanguage).mockRejectedValueOnce(new Error('500')).mockResolvedValue()
+  open()
+  await userEvent.type(await screen.findByLabelText('Mot de passe actuel'), 'errada')
+  await userEvent.type(screen.getByLabelText('Nouveau mot de passe'), 'password nova')
+  await userEvent.type(screen.getByLabelText('Répéter le nouveau mot de passe'), 'password nova')
+  await userEvent.click(screen.getByRole('button', { name: 'Changer le mot de passe' }))
+  await screen.findByText('Le mot de passe actuel est incorrect.')
+
+  await userEvent.selectOptions(screen.getByLabelText('Langue'), 'English')
+  await screen.findByText('Impossible de changer la langue.')
+  expect(screen.getByLabelText<HTMLSelectElement>('Langue').value).toBe('fr')
+
+  await userEvent.selectOptions(screen.getByLabelText('Langue'), 'English')
+  expect(await screen.findByText('The current password is wrong.')).toBeTruthy()
+  expect(changeLanguage).toHaveBeenLastCalledWith('en')
   // What was typed is kept.
-  expect(screen.getByLabelText<HTMLInputElement>('Username').value).toBe('nuno')
+  expect(screen.getByLabelText<HTMLInputElement>('Current password').value).toBe('errada')
   expect(document.title).toBe('Charging sessions')
-
-  cleanup()
-  open()
-  expect(await screen.findByRole('button', { name: 'Log in' })).toBeTruthy()
 })
 
 test('writes numbers, amounts and dates as each language does', () => {

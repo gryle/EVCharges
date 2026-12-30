@@ -199,6 +199,7 @@ export const en: Messages = {
     wrongCurrentPassword: 'The current password is wrong.',
     invalidNewPassword: 'The new password must have between 8 and 200 characters.',
     changePassword: 'Could not change the password.',
+    changeLanguage: 'Could not change the language.',
     loadCharges: 'Could not load the charging sessions.',
     saveCharge: 'Could not save the charging session.',
     removeCharge: 'Could not delete the charging session.',

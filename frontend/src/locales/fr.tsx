@@ -203,6 +203,7 @@ export const fr: Messages = {
     wrongCurrentPassword: 'Le mot de passe actuel est incorrect.',
     invalidNewPassword: 'Le nouveau mot de passe doit comporter entre 8 et 200 caractères.',
     changePassword: 'Impossible de changer le mot de passe.',
+    changeLanguage: 'Impossible de changer la langue.',
     loadCharges: 'Impossible de charger les recharges.',
     saveCharge: 'Impossible d’enregistrer la recharge.',
     removeCharge: 'Impossible de supprimer la recharge.',

@@ -20,7 +20,7 @@ vi.mock('./Shell', () => ({
 }))
 
 const LOGGED_OUT: AuthStatus = { user: null, setup_required: false, registration_open: true }
-const LOGGED_IN: AuthStatus = { ...LOGGED_OUT, user: { id: 1, username: 'nuno' } }
+const LOGGED_IN: AuthStatus = { ...LOGGED_OUT, user: { id: 1, username: 'nuno', language: null } }
 
 beforeEach(() => {
   vi.mocked(login).mockResolvedValue()

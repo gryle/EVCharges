@@ -25,6 +25,8 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(200))
+    # Without one, the frontend follows the browser.
+    language: Mapped[str | None] = mapped_column(String(2))
 
 
 class UserSession(Base):

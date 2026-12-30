@@ -201,6 +201,7 @@ export const es: Messages = {
     wrongCurrentPassword: 'La contraseña actual es incorrecta.',
     invalidNewPassword: 'La contraseña nueva debe tener entre 8 y 200 caracteres.',
     changePassword: 'No se ha podido cambiar la contraseña.',
+    changeLanguage: 'No se ha podido cambiar el idioma.',
     loadCharges: 'No se han podido cargar las recargas.',
     saveCharge: 'No se ha podido guardar la recarga.',
     removeCharge: 'No se ha podido eliminar la recarga.',

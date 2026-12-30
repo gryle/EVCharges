@@ -202,6 +202,7 @@ export const de: Messages = {
     wrongCurrentPassword: 'Das aktuelle Passwort ist falsch.',
     invalidNewPassword: 'Das neue Passwort muss zwischen 8 und 200 Zeichen lang sein.',
     changePassword: 'Das Passwort konnte nicht geändert werden.',
+    changeLanguage: 'Die Sprache konnte nicht geändert werden.',
     loadCharges: 'Die Ladevorgänge konnten nicht geladen werden.',
     saveCharge: 'Der Ladevorgang konnte nicht gespeichert werden.',
     removeCharge: 'Der Ladevorgang konnte nicht gelöscht werden.',

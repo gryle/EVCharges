@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, changePassword } from './api'
 import { useI18n, type ErrorKey } from './i18n'
+import { LanguageSelect } from './LanguageSelect'
 
 const EMPTY = { current: '', next: '', confirmation: '' }
 
@@ -48,6 +49,7 @@ export function Account({ username }: { username: string }) {
   return (
     <main>
       <h1>{t.account.title}</h1>
+      <LanguageSelect />
       <form className="card" onSubmit={submit}>
         <h2>{t.account.changePassword}</h2>
         {/* Tells password managers which account to update. */}

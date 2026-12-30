@@ -20,24 +20,14 @@ export const LANGUAGES = {
 export type Language = keyof typeof LANGUAGES
 
 const DEFAULT: Language = 'pt'
-const STORAGE_KEY = 'evcharges:language'
 
-const isLanguage = (value: string | null): value is Language =>
-  value !== null && Object.hasOwn(LANGUAGES, value)
+const isLanguage = (value: string): value is Language => Object.hasOwn(LANGUAGES, value)
 
-/** The language chosen in this browser or else the first one it prefers that is supported. */
-function initialLanguage(): Language {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (isLanguage(stored)) return stored
-  } catch {
-    // The browser may block the storage; the choice then lasts until the page is closed.
-  }
-  const preferred = navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase())
-  return preferred.find(isLanguage) ?? DEFAULT
-}
+/** The first language that the browser prefers and the application has. */
+const browserLanguage = () =>
+  navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase()).find(isLanguage) ?? DEFAULT
 
-const createValue = (language: Language, setLanguage: (language: Language) => void) => ({
+const createValue = (language: Language, setLanguage: (language: Language | null) => void) => ({
   language,
   setLanguage,
   t: LANGUAGES[language].messages as Messages,
@@ -49,20 +39,10 @@ const I18nContext = createContext(createValue(DEFAULT, () => {}))
 export const useI18n = () => use(I18nContext)
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState(initialLanguage)
-
-  const value = useMemo(
-    () =>
-      createValue(language, (chosen) => {
-        setLanguage(chosen)
-        try {
-          localStorage.setItem(STORAGE_KEY, chosen)
-        } catch {
-          // See initialLanguage.
-        }
-      }),
-    [language],
-  )
+  // The one of the user, or null to follow the browser.
+  const [chosen, setLanguage] = useState<Language | null>(null)
+  const language = chosen ?? browserLanguage()
+  const value = useMemo(() => createValue(language, setLanguage), [language])
 
   useEffect(() => {
     document.documentElement.lang = LANGUAGES[language].locale

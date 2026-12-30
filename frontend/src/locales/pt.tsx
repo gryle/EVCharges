@@ -204,6 +204,7 @@ export const pt = {
     wrongCurrentPassword: 'A password atual está errada.',
     invalidNewPassword: 'A password nova tem de ter entre 8 e 200 caracteres.',
     changePassword: 'Não foi possível alterar a password.',
+    changeLanguage: 'Não foi possível mudar a língua.',
     loadCharges: 'Não foi possível carregar os registos.',
     saveCharge: 'Não foi possível guardar o carregamento.',
     removeCharge: 'Não foi possível apagar o carregamento.',

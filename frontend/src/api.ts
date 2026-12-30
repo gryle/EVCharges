@@ -1,6 +1,9 @@
+import type { Language } from './i18n'
+
 export interface User {
   id: number
   username: string
+  language: Language | null // null until the user chooses one
 }
 
 export interface Credentials {
@@ -159,6 +162,7 @@ async function request(
     | Credentials
     | PasswordChange
     | { vehicle_id: number }
+    | { language: Language }
     | File,
 ): Promise<Response> {
   const isFile = body instanceof File
@@ -192,6 +196,10 @@ export async function login(credentials: Credentials): Promise<void> {
 /** Also ends the sessions of the user in other browsers. */
 export async function changePassword(change: PasswordChange): Promise<void> {
   await request('/auth/password', 'POST', change)
+}
+
+export async function changeLanguage(language: Language): Promise<void> {
+  await request('/auth/language', 'PUT', { language })
 }
 
 export async function logout(): Promise<void> {
