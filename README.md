@@ -29,7 +29,9 @@ sem HTTPS, porque as passwords viajariam em claro.
   no `.env` e correr `docker compose up --detach`. O primeiro utilizador pode ser sempre criado.
 - Cada utilizador regista os seus veículos, com marca, modelo e matrícula, em **Veículos**. Todos os
   carregamentos têm um veículo, e um veículo com carregamentos não pode ser apagado.
-- A sessão dura 30 dias. Ainda não é possível mudar nem recuperar a password na aplicação.
+- A sessão dura 30 dias. Para mudar a password, carregar no nome do utilizador, no topo da página. A
+  mudança termina as sessões abertas noutros dispositivos.
+- Ainda não é possível recuperar uma password esquecida.
 
 Ao atualizar uma instalação anterior aos utilizadores, os carregamentos e plafonds existentes ficam
 para **o primeiro utilizador criado**, por isso convém criá-lo logo a seguir. Depois de registar um
