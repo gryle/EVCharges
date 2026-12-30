@@ -85,6 +85,41 @@ def test_login_and_logout(client):
     assert client.get("/api/charges").status_code == 200
 
 
+def change_password(client, current, new):
+    data = {"current_password": current, "new_password": new}
+    return client.post("/api/auth/password", json=data).status_code
+
+
+def test_change_password_ends_the_other_sessions(client, other):
+    elsewhere = TestClient(app)
+    assert elsewhere.post("/api/auth/login", json=CREDENTIALS).status_code == 200
+    old_token = client.cookies[COOKIE]
+
+    assert change_password(client, CREDENTIALS["password"], "password nova") == 204
+    assert client.get("/api/charges").status_code == 200
+    assert elsewhere.get("/api/charges").status_code == 401
+    assert TestClient(app, cookies={COOKIE: old_token}).get("/api/charges").status_code == 401
+    # Another user keeps the session and the password.
+    assert other.get("/api/charges").status_code == 200
+    maria = {**CREDENTIALS, "username": "maria"}
+    assert other.post("/api/auth/login", json=maria).status_code == 200
+
+    assert elsewhere.post("/api/auth/login", json=CREDENTIALS).status_code == 401
+    changed = {**CREDENTIALS, "password": "password nova"}
+    assert elsewhere.post("/api/auth/login", json=changed).status_code == 200
+
+
+def test_change_password_needs_the_current_one_and_a_valid_new_one(client):
+    elsewhere = TestClient(app)
+    assert change_password(elsewhere, CREDENTIALS["password"], "password nova") == 401
+    elsewhere.post("/api/auth/login", json=CREDENTIALS)
+
+    assert change_password(client, "errada", "password nova") == 403
+    assert change_password(client, CREDENTIALS["password"], "1234567") == 422
+    assert elsewhere.get("/api/charges").status_code == 200
+    assert client.post("/api/auth/login", json=CREDENTIALS).status_code == 200
+
+
 def test_session_expires(client):
     with Session(engine) as session:
         session.execute(update(UserSession).values(expires_at=now() - datetime.timedelta(1)))

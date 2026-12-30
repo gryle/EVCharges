@@ -8,6 +8,11 @@ export interface Credentials {
   password: string
 }
 
+export interface PasswordChange {
+  current_password: string
+  new_password: string
+}
+
 export interface AuthStatus {
   user: User | null
   setup_required: boolean // there are no users yet
@@ -127,7 +132,14 @@ export const SESSION_ENDED = 'evcharges:session-ended'
 async function request(
   path: string,
   method = 'GET',
-  body?: ChargeInput | BudgetInput | VehicleInput | Credentials | { vehicle_id: number } | File,
+  body?:
+    | ChargeInput
+    | BudgetInput
+    | VehicleInput
+    | Credentials
+    | PasswordChange
+    | { vehicle_id: number }
+    | File,
 ): Promise<Response> {
   const isFile = body instanceof File
   const response = await fetch(`/api${path}`, {
@@ -136,7 +148,8 @@ async function request(
     body: isFile ? body : body && JSON.stringify(body),
   })
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/auth/')) {
+    // In a login, it means that the credentials are wrong.
+    if (response.status === 401 && path !== '/auth/login') {
       window.dispatchEvent(new Event(SESSION_ENDED))
     }
     throw new ApiError(`${method} ${path}: ${response.status}`, response.status)
@@ -154,6 +167,11 @@ export async function register(credentials: Credentials): Promise<void> {
 
 export async function login(credentials: Credentials): Promise<void> {
   await request('/auth/login', 'POST', credentials)
+}
+
+/** Also ends the sessions of the user in other browsers. */
+export async function changePassword(change: PasswordChange): Promise<void> {
+  await request('/auth/password', 'POST', change)
 }
 
 export async function logout(): Promise<void> {

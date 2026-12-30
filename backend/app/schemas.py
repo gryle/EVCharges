@@ -61,6 +61,15 @@ Month = Annotated[
 ]
 
 
+# Normalised because devices differ in how they type accented letters.
+Password = Annotated[
+    str,
+    Field(max_length=200),
+    AfterValidator(lambda password: unicodedata.normalize("NFKC", password)),
+]
+NewPassword = Annotated[Password, Field(min_length=8)]
+
+
 class Credentials(BaseModel):
     username: Annotated[
         str,
@@ -72,12 +81,12 @@ class Credentials(BaseModel):
             pattern=r"^[\w.@+-]+$",
         ),
     ]
-    # Normalised because devices differ in how they type accented letters.
-    password: Annotated[
-        str,
-        Field(min_length=8, max_length=200),
-        AfterValidator(lambda password: unicodedata.normalize("NFKC", password)),
-    ]
+    password: NewPassword
+
+
+class PasswordChange(BaseModel):
+    current_password: Password
+    new_password: NewPassword
 
 
 class UserOut(BaseModel):

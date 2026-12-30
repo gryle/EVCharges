@@ -11,7 +11,7 @@ define o que quer; o Claude desenvolve.
   `app/auth.py` as contas e as sessões, `app/vehicles.py` os endpoints dos veículos,
   `app/budgets.py` os dos plafonds e `app/stats.py` as estatísticas e os saldos.
 - `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API,
-  `src/Auth.tsx` o registo e o login e `src/Shell.tsx` a navegação entre páginas.
+  `src/Auth.tsx` o registo e o login, `src/Account.tsx` a alteração de password e `src/Shell.tsx` a navegação entre páginas.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
   `/api`). Só o `frontend` publica uma porta. `compose.override.example.yaml` é o exemplo para o
   expor através do Traefik.
@@ -45,6 +45,7 @@ as dependências.
 
 - Cada utilizador só vê e altera os seus dados. Todos os endpoints, exceto `/api/auth` e
   `/api/health`, dependem de `CurrentUser` e filtram as consultas por `user_id`.
+- Mudar a password exige a atual e termina todas as outras sessões do utilizador.
 - Sem utilizadores, a aplicação obriga a criar o primeiro, mesmo com `REGISTRATION_ENABLED=false`.
   Esse utilizador fica com os dados anteriores às contas, que têm `user_id` vazio.
 - Cada carregamento tem um veículo do mesmo utilizador, garantido pela API e por uma chave

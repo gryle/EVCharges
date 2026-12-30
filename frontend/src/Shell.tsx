@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Account } from './Account'
 import { App } from './App'
 import { Budgets } from './Budgets'
 import { Dashboard } from './Dashboard'
@@ -11,7 +12,11 @@ const PAGES = [
   { hash: '#veiculos', title: 'Veículos', Page: Vehicles },
 ]
 
-const currentPage = () => PAGES.find(({ hash }) => hash === window.location.hash) ?? PAGES[0]!
+// Opened from the username, so it is not among the links to the other pages.
+const ACCOUNT = { hash: '#conta', Page: Account }
+
+const currentPage = () =>
+  [...PAGES, ACCOUNT].find(({ hash }) => hash === window.location.hash) ?? PAGES[0]!
 
 interface Props {
   username: string
@@ -36,11 +41,17 @@ export function Shell({ username, onLogout }: Props) {
           </a>
         ))}
         <span className="account">
-          {username}
+          <a
+            href={ACCOUNT.hash}
+            title="A minha conta"
+            aria-current={current.hash === ACCOUNT.hash ? 'page' : undefined}
+          >
+            {username}
+          </a>
           <button onClick={onLogout}>Sair</button>
         </span>
       </nav>
-      <current.Page />
+      <current.Page username={username} />
     </>
   )
 }
