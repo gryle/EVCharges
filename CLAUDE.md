@@ -11,7 +11,9 @@ define o que quer; o Claude desenvolve.
   `app/auth.py` as contas e as sessões, `app/vehicles.py` os endpoints dos veículos,
   `app/budgets.py` os dos plafonds e `app/stats.py` as estatísticas e os saldos.
 - `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API,
-  `src/Auth.tsx` o registo e o login, `src/Account.tsx` a alteração de password e `src/Shell.tsx` a navegação entre páginas.
+  `src/Auth.tsx` o registo e o login, `src/Account.tsx` a alteração de password e `src/Shell.tsx` a
+  navegação entre páginas. `src/i18n.tsx` escolhe a língua, `src/locales/` tem os textos e
+  `src/format.ts` os formatos de números e datas.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
   `/api`). Só o `frontend` publica uma porta. `compose.override.example.yaml` é o exemplo para o
   expor através do Traefik.
@@ -70,7 +72,12 @@ as dependências.
 
 ## Convenções
 
-- Interface e documentação em português de Portugal; código, comentários e commits em inglês.
+- Documentação em português de Portugal; código, comentários e commits em inglês.
+- Interface em português de Portugal, inglês, espanhol, francês e alemão. Nenhum texto fica nos
+  componentes: vai para `src/locales/pt.tsx` e para as outras quatro línguas, o que o `tsc` verifica.
+- Os erros guardam-se no estado como `ErrorKey`, para mudarem com a língua. A API devolve os erros da
+  importação como códigos (`Problem` no backend, `ProblemCode` no frontend), que o frontend traduz.
+- O CSV não depende da língua: os nomes das colunas são sempre em português.
 - Mudanças ao esquema fazem-se sempre com uma migração nova, sem editar as que já estão em `main`.
 - Cada mudança traz testes e entra por pull request para `main`, com a CI verde.
 - O repositório é público: nunca incluir passwords nem dados reais de carregamentos.

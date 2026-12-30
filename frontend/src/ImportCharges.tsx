@@ -1,11 +1,9 @@
 import { useState, type ChangeEvent } from 'react'
 import { checkImport, importCharges, type ImportReport, type Vehicle } from './api'
+import { useI18n, type ErrorKey } from './i18n'
 import { defaultVehicle, VehicleSelect } from './VehicleSelect'
 
 const MAX_ERRORS_SHOWN = 20
-
-const count = (total: number, one: string, many: string) =>
-  `${total.toLocaleString('pt-PT')} ${total === 1 ? one : many}`
 
 interface Props {
   vehicles: Vehicle[]
@@ -13,11 +11,12 @@ interface Props {
 }
 
 export function ImportCharges({ vehicles, onImported }: Props) {
+  const { t } = useI18n()
   const [vehicle, setVehicle] = useState(defaultVehicle(vehicles))
   const [checked, setChecked] = useState<{ file: File; report: ImportReport } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState('')
-  const [failure, setFailure] = useState('')
+  const [done, setDone] = useState<number | null>(null) // how many were imported
+  const [failure, setFailure] = useState<ErrorKey | null>(null)
 
   async function check(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -25,39 +24,40 @@ export function ImportCharges({ vehicles, onImported }: Props) {
     event.target.value = ''
     if (!file) return
     setChecked(null)
-    setDone('')
-    setFailure('')
+    setDone(null)
+    setFailure(null)
     setBusy(true)
     try {
       setChecked({ file, report: await checkImport(file, vehicle) })
     } catch {
-      setFailure('Não foi possível ler o ficheiro. O tamanho máximo é 10 MB.')
+      setFailure('readFile')
     }
     setBusy(false)
   }
 
   async function confirm(file: File) {
-    setFailure('')
+    setFailure(null)
     setBusy(true)
     try {
       const report = await importCharges(file, vehicle)
       setChecked(null)
-      setDone(`${count(report.new, 'carregamento importado', 'carregamentos importados')}.`)
+      setDone(report.new)
       onImported()
     } catch {
-      setFailure('Não foi possível importar. Se alterou o ficheiro, escolha-o outra vez.')
+      setFailure('importFile')
     }
     setBusy(false)
   }
 
   return (
     <details className="card import">
-      <summary>Importar de CSV</summary>
+      <summary>{t.import.title}</summary>
       <p>
-        Use o <a href="/modelo-carregamentos.csv" download>modelo</a> ou um ficheiro com estas
-        colunas. O cartão CEME é opcional e só existe na rede Mobi.e; os
-        comentários também são opcionais. A matrícula é a de um dos teus veículos; as linhas sem
-        matrícula ficam no veículo escolhido em baixo.
+        {t.import.help((text) => (
+          <a href="/modelo-carregamentos.csv" download>
+            {text}
+          </a>
+        ))}
       </p>
       <pre>
         {'data;kwh;custo;local;rede;cartao_ceme;comentarios;matricula\n'}
@@ -65,7 +65,7 @@ export function ImportCharges({ vehicles, onImported }: Props) {
         {'16/01/2026;20,1;8,04;Porto;Tesla;;;AA-00-BB'}
       </pre>
       <VehicleSelect
-        label="Veículo das linhas sem matrícula"
+        label={t.import.vehicle}
         vehicles={vehicles}
         value={vehicle}
         disabled={busy}
@@ -76,14 +76,14 @@ export function ImportCharges({ vehicles, onImported }: Props) {
         }}
       />
       <label>
-        Ficheiro CSV
+        {t.import.file}
         <input type="file" accept=".csv,text/csv" disabled={busy} onChange={check} />
       </label>
-      {busy && <p role="status">A processar…</p>}
-      {done && <p role="status">{done}</p>}
+      {busy && <p role="status">{t.import.busy}</p>}
+      {done !== null && <p role="status">{t.import.done(done)}</p>}
       {failure && (
         <p className="error" role="alert">
-          {failure}
+          {t.errors[failure]}
         </p>
       )}
       {checked && (
@@ -101,23 +101,27 @@ interface ReportProps {
 }
 
 function Report({ file, report, busy, onConfirm }: ReportProps) {
+  const { t, formatNumber } = useI18n()
   const { errors, duplicates } = report
   if (errors.length > 0) {
     return (
       <div className="error" role="alert">
         <p>
-          <strong>{file.name}</strong> tem {count(errors.length, 'erro', 'erros')}. Corrija o
-          ficheiro e escolha-o outra vez; nada foi importado.
+          <strong>{file.name}</strong>
+          {t.import.hasErrors(errors.length)}
         </p>
         <ul>
-          {errors.slice(0, MAX_ERRORS_SHOWN).map(({ line, message }) => (
+          {errors.slice(0, MAX_ERRORS_SHOWN).map(({ line, problems }) => (
             <li key={line}>
-              Linha {line}: {message}
+              {t.import.line(
+                line,
+                problems.map(({ code, columns }) => t.import.problems[code](columns)).join('; '),
+              )}
             </li>
           ))}
         </ul>
         {errors.length > MAX_ERRORS_SHOWN && (
-          <p>E mais {(errors.length - MAX_ERRORS_SHOWN).toLocaleString('pt-PT')}.</p>
+          <p>{t.import.moreErrors(formatNumber(String(errors.length - MAX_ERRORS_SHOWN)))}</p>
         )}
       </div>
     )
@@ -125,14 +129,12 @@ function Report({ file, report, busy, onConfirm }: ReportProps) {
   return (
     <>
       <p role="status">
-        <strong>{file.name}</strong>: {count(report.new, 'carregamento novo', 'carregamentos novos')}
-        {duplicates > 0 &&
-          ` e ${count(duplicates, 'já registado, que será ignorado', 'já registados, que serão ignorados')}`}
-        .
+        <strong>{file.name}</strong>
+        {t.import.summary(report.new, duplicates)}
       </p>
       {report.new > 0 && (
         <button className="primary" disabled={busy} onClick={() => onConfirm(file)}>
-          Importar {count(report.new, 'carregamento', 'carregamentos')}
+          {t.import.submit(report.new)}
         </button>
       )}
     </>

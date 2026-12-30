@@ -3,7 +3,8 @@
 Aplicação web para registar os carregamentos de veículos elétricos: veículo, data, kWh, custo,
 local, rede de carregamento, comentários e, na rede Mobi.e, o cartão CEME. Tem um dashboard mensal e
 plafonds mensais por cartão CEME, em que o valor por gastar, ou o excesso, transita para o mês
-seguinte. Cada utilizador tem a sua conta e só vê os seus dados.
+seguinte. Cada utilizador tem a sua conta e só vê os seus dados. A interface está em português,
+inglês, espanhol, francês e alemão.
 
 React (frontend), Python com FastAPI (backend) e PostgreSQL, tudo em containers Docker.
 
@@ -37,6 +38,12 @@ Ao atualizar uma instalação anterior aos utilizadores, os carregamentos e plaf
 para **o primeiro utilizador criado**, por isso convém criá-lo logo a seguir. Depois de registar um
 veículo, a lista de carregamentos permite associá-lo de uma vez a todos os carregamentos antigos.
 Convém fazer antes uma [cópia de segurança](#cópias-de-segurança).
+
+### Língua
+
+A aplicação abre na primeira língua do browser que suporta ou, se não suportar nenhuma, em português.
+A língua muda-se no topo da página e fica guardada nesse browser, não na conta. Os ficheiros CSV são
+iguais em todas as línguas, com os nomes das colunas em português.
 
 ### Atrás do Traefik
 

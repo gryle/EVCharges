@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { Charge, ChargeInput, ChargeOptions, Vehicle } from './api'
+import { useI18n } from './i18n'
 import { defaultVehicle, VehicleSelect } from './VehicleSelect'
 
 const DEFAULT_NETWORKS = ['Mobi.e', 'Tesla', 'Continente']
@@ -20,10 +21,11 @@ interface Props {
 }
 
 export function ChargeForm({ vehicles, options, editing, onSave, onCancel }: Props) {
+  const { t, formatInput } = useI18n()
   const [values, setValues] = useState({
     date: editing?.date ?? today(),
-    kwh: editing ? String(Number(editing.kwh)).replace('.', ',') : '',
-    cost: editing ? editing.cost.replace('.', ',') : '',
+    kwh: editing ? formatInput(String(Number(editing.kwh))) : '',
+    cost: editing ? formatInput(editing.cost) : '',
     location: editing?.location ?? '',
     network: editing?.network ?? '',
     ceme_card: editing?.ceme_card ?? '',
@@ -58,17 +60,17 @@ export function ChargeForm({ vehicles, options, editing, onSave, onCancel }: Pro
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>{editing ? 'Editar carregamento' : 'Novo carregamento'}</h2>
+      <h2>{editing ? t.charges.editTitle : t.charges.newTitle}</h2>
       <div className="fields">
         <VehicleSelect
-          label="Veículo"
+          label={t.charges.vehicle}
           vehicles={vehicles}
           value={vehicle}
           required
           onChange={setVehicle}
         />
         <label>
-          Data
+          {t.charges.date}
           <input type="date" required {...field('date')} />
         </label>
         <label>
@@ -77,38 +79,38 @@ export function ChargeForm({ vehicles, options, editing, onSave, onCancel }: Pro
             inputMode="decimal"
             required
             pattern="\s*(?=.*[1-9])\d{1,5}([.,]\d{1,3})?\s*"
-            title="Número maior que zero, até 3 casas decimais"
-            placeholder="0,000"
+            title={t.charges.kwhHint}
+            placeholder={formatInput('0.000')}
             {...field('kwh')}
           />
         </label>
         <label>
-          Custo (€)
+          {t.charges.cost}
           <input
             inputMode="decimal"
             required
             pattern="\s*\d{1,6}([.,]\d{1,2})?\s*"
-            title="Valor em euros, até 2 casas decimais"
-            placeholder="0,00"
+            title={t.amountHint}
+            placeholder={formatInput('0.00')}
             {...field('cost')}
           />
         </label>
         <label>
-          Local
+          {t.charges.location}
           <input required pattern=".*\S.*" maxLength={200} list="locations" {...field('location')} />
         </label>
         <label>
-          Rede
+          {t.charges.network}
           <input required pattern=".*\S.*" maxLength={100} list="networks" {...field('network')} />
         </label>
         {isMobie(values.network) && (
           <label>
-            Cartão CEME
+            {t.cemeCard}
             <input maxLength={100} list="ceme-cards" {...field('ceme_card')} />
           </label>
         )}
         <label className="wide">
-          Comentários
+          {t.charges.comments}
           <textarea rows={2} maxLength={1000} {...field('comments')} />
         </label>
       </div>
@@ -117,11 +119,11 @@ export function ChargeForm({ vehicles, options, editing, onSave, onCancel }: Pro
       <Suggestions id="ceme-cards" values={options.ceme_cards} />
       <div className="actions">
         <button className="primary" disabled={saving}>
-          {editing ? 'Guardar alterações' : 'Registar'}
+          {editing ? t.saveChanges : t.charges.submit}
         </button>
         {editing && (
           <button type="button" onClick={onCancel}>
-            Cancelar
+            {t.cancel}
           </button>
         )}
       </div>

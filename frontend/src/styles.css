@@ -47,6 +47,7 @@ h2 {
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  align-items: end; /* keeps the inputs in line when a label takes two lines */
   gap: 0.9rem;
 }
 
@@ -406,4 +407,16 @@ main > .card a {
 
 form + .charges {
   margin-top: 1rem;
+}
+
+.access header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.access h1 {
+  margin: 0;
 }

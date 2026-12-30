@@ -10,7 +10,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.models import Charge, User, Vehicle
-from app.schemas import ChargeIn, ImportReport, RowError, canonical_plate
+from app.schemas import ChargeIn, ImportReport, Problem, RowError, canonical_plate
 
 # Normalised header -> charge field. The labels used in the app's form are accepted too.
 COLUMNS = {
@@ -28,22 +28,12 @@ COLUMNS = {
 }
 REQUIRED = {"date": "data", "kwh": "kwh", "cost": "custo", "location": "local", "network": "rede"}
 DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")
-MESSAGES = {
-    "vehicle_id": "matrícula em falta ou de um veículo que não está registado",
-    "date": "data inválida (use AAAA-MM-DD ou DD/MM/AAAA)",
-    "kwh": "kWh tem de ser um número maior que zero, com até 3 casas decimais",
-    "cost": "custo tem de ser um número igual ou maior que zero, com até 2 casas decimais",
-    "location": "local é obrigatório e tem no máximo 200 caracteres",
-    "network": "rede é obrigatória e tem no máximo 100 caracteres",
-    "ceme_card": "cartão CEME tem no máximo 100 caracteres",
-    "comments": "comentários têm no máximo 1000 caracteres",
-}
 
 
 class InvalidFile(Exception):
-    def __init__(self, line: int, message: str):
-        super().__init__(message)
-        self.error = RowError(line=line, message=message)
+    def __init__(self, line: int, code: str, columns: str = ""):
+        super().__init__(code)
+        self.error = RowError(line=line, problems=[Problem(code=code, columns=columns)])
 
 
 class Row(NamedTuple):
@@ -91,16 +81,21 @@ def parse(
             if fields is None:
                 fields = parse_header(row, reader.line_num)
                 continue
+            # Typically an unquoted decimal comma in a comma-separated file, shifting the values.
+            if len(row) > len(fields):
+                problems = [Problem(code="extra_columns")]
+                errors.append(RowError(line=reader.line_num, problems=problems))
+                continue
             try:
                 rows.append(parse_row(fields, row, vehicles, vehicle_id))
-            except ValueError as error:
-                errors.append(RowError(line=reader.line_num, message=describe(error)))
+            except ValidationError as error:
+                errors.append(RowError(line=reader.line_num, problems=describe(error)))
     except csv.Error as error:
-        raise InvalidFile(reader.line_num, "aspas mal fechadas ou texto inválido") from error
+        raise InvalidFile(reader.line_num, "quotes") from error
     if fields is None:
-        raise InvalidFile(1, "o ficheiro está vazio")
+        raise InvalidFile(1, "empty")
     if not rows and not errors:
-        raise InvalidFile(1, "o ficheiro só tem o cabeçalho")
+        raise InvalidFile(1, "only_header")
     return rows, errors
 
 
@@ -113,7 +108,7 @@ def decode(content: bytes) -> str:
                 return content.decode(encoding)
             except UnicodeDecodeError:
                 continue
-    raise InvalidFile(1, "o ficheiro não é um CSV de texto (guarde-o como CSV UTF-8)")
+    raise InvalidFile(1, "not_text")
 
 
 def delimiter(text: str) -> str:
@@ -127,13 +122,13 @@ def parse_header(row: list[str], line: int) -> list[str | None]:
     for name in row:
         field = COLUMNS.get(normalise(name))
         if field is None and name.strip():
-            raise InvalidFile(line, f"coluna desconhecida: {name.strip()[:50]}")
+            raise InvalidFile(line, "unknown_column", name.strip()[:50])
         if field is not None and field in fields:
-            raise InvalidFile(line, f"coluna repetida: {name.strip()}")
+            raise InvalidFile(line, "repeated_column", name.strip())
         fields.append(field)
     missing = [name for field, name in REQUIRED.items() if field not in fields]
     if missing:
-        raise InvalidFile(line, f"faltam colunas no cabeçalho: {', '.join(missing)}")
+        raise InvalidFile(line, "missing_columns", ", ".join(missing))
     return fields
 
 
@@ -146,9 +141,6 @@ def normalise(name: str) -> str:
 def parse_row(
     fields: list[str | None], row: list[str], vehicles: dict[str, int], vehicle_id: int | None
 ) -> Row:
-    # Typically an unquoted decimal comma in a comma-separated file, which shifts the values.
-    if len(row) > len(fields):
-        raise ValueError("a linha tem mais colunas do que o cabeçalho")
     values = {field: cell.strip() for field, cell in zip(fields, row, strict=False) if field}
     plate = canonical_plate(values.pop("plate", ""))
     charge = ChargeIn.model_validate(
@@ -176,13 +168,12 @@ def parse_decimal(value: str) -> str:
     return value.strip().replace(",", ".")
 
 
-def describe(error: ValueError) -> str:
-    if not isinstance(error, ValidationError):
-        return str(error)
-    return "; ".join(
-        MESSAGES[str(detail["loc"][0])] if detail["loc"] else str(detail["ctx"]["error"])
+def describe(error: ValidationError) -> list[Problem]:
+    # Only the rule about the CEME card and the network belongs to no field.
+    return [
+        Problem(code=detail["loc"][0] if detail["loc"] else "ceme_card_network")
         for detail in error.errors()
-    )
+    ]
 
 
 def without_registered(session: Session, user: User, rows: list[Row]) -> list[ChargeIn]:

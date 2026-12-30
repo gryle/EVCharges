@@ -16,13 +16,10 @@ import {
 import { AssignVehicle } from './AssignVehicle'
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
-import { formatCost, formatCostPerKwh, formatDate, formatKwh } from './format'
+import { useI18n, type ErrorKey } from './i18n'
 import { ImportCharges } from './ImportCharges'
 import { Pages } from './Pages'
 import { describeVehicle } from './VehicleSelect'
-
-const formatCount = (count: number) =>
-  `${count.toLocaleString('pt-PT')} ${count === 1 ? 'carregamento' : 'carregamentos'}`
 
 const NO_OPTIONS: ChargeOptions = {
   months: [],
@@ -33,6 +30,7 @@ const NO_OPTIONS: ChargeOptions = {
 }
 
 export function App() {
+  const { t, formatCost, formatCostPerKwh, formatDate, formatKwh } = useI18n()
   const [query, setQuery] = useState({ filters: NO_FILTERS, offset: 0 })
   const [page, setPage] = useState<ChargePage | null>(null)
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null)
@@ -40,10 +38,10 @@ export function App() {
   // Goes up after each change, to read the list and the options again.
   const [version, setVersion] = useState(0)
   const [answered, setAnswered] = useState<{ query: typeof query; version: number } | null>(null)
-  const [loadError, setLoadError] = useState('')
+  const [loadError, setLoadError] = useState<ErrorKey | null>(null)
   const listTop = useRef<HTMLElement>(null)
   const [editing, setEditing] = useState<Charge | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
 
   useEffect(() => {
     // A slow answer to an earlier query must not replace the current one.
@@ -52,7 +50,7 @@ export function App() {
       .then(
         (result) => {
           if (!current) return
-          setLoadError('')
+          setLoadError(null)
           if (result.items.length === 0 && result.total > 0) {
             // The last page is gone, for example after deleting its only charge.
             const offset = Math.floor((result.total - 1) / PAGE_SIZE) * PAGE_SIZE
@@ -62,7 +60,7 @@ export function App() {
           }
         },
         () => {
-          if (current) setLoadError('Não foi possível carregar os registos.')
+          if (current) setLoadError('loadCharges')
         },
       )
       .finally(() => {
@@ -80,7 +78,7 @@ export function App() {
         if (current) setOptions(result)
       },
       () => {
-        if (current) setLoadError('Não foi possível carregar os registos.')
+        if (current) setLoadError('loadCharges')
       },
     )
     return () => {
@@ -89,7 +87,7 @@ export function App() {
   }, [version])
 
   useEffect(() => {
-    listVehicles().then(setVehicles, () => setLoadError('Não foi possível carregar os veículos.'))
+    listVehicles().then(setVehicles, () => setLoadError('loadVehicles'))
   }, [])
 
   function goTo(offset: number) {
@@ -98,11 +96,11 @@ export function App() {
   }
 
   async function save(charge: ChargeInput) {
-    setError('')
+    setError(null)
     try {
       await saveCharge(charge, editing?.id)
     } catch {
-      setError('Não foi possível guardar o carregamento.')
+      setError('saveCharge')
       return false
     }
     setEditing(null)
@@ -111,12 +109,12 @@ export function App() {
   }
 
   async function remove(charge: Charge) {
-    if (!window.confirm(`Apagar o carregamento de ${formatDate(charge.date)}?`)) return
-    setError('')
+    if (!window.confirm(t.charges.confirmRemove(formatDate(charge.date)))) return
+    setError(null)
     try {
       await deleteCharge(charge.id)
     } catch {
-      setError('Não foi possível apagar o carregamento.')
+      setError('removeCharge')
       return
     }
     if (editing?.id === charge.id) setEditing(null)
@@ -126,7 +124,7 @@ export function App() {
   function vehicleOf(charge: Charge) {
     const vehicle = vehicles?.find(({ id }) => id === charge.vehicle_id)
     if (vehicle) return describeVehicle(vehicle)
-    return vehicles && charge.vehicle_id === null ? 'Sem veículo' : ''
+    return vehicles && charge.vehicle_id === null ? t.charges.withoutVehicle : ''
   }
 
   const refresh = () => setVersion((value) => value + 1)
@@ -135,10 +133,12 @@ export function App() {
 
   return (
     <main>
-      <h1>Carregamentos</h1>
+      <h1>{t.pages.charges}</h1>
       {vehicles?.length === 0 && (
         <p className="card">
-          Para registar carregamentos, <a href="#veiculos">regista primeiro o teu veículo</a>.
+          {t.charges.vehicleFirst((text) => (
+            <a href="#veiculos">{text}</a>
+          ))}
         </p>
       )}
       {vehicles && vehicles.length > 0 && (
@@ -163,15 +163,20 @@ export function App() {
       )}
       {error && (
         <p className="error" role="alert">
-          {error}
+          {t.errors[error]}
         </p>
       )}
       {loadError && (
         <p className="error" role="alert">
-          {loadError}
+          {t.errors[loadError]}
         </p>
       )}
-      <section ref={listTop} className="list" aria-label="Lista de carregamentos" aria-busy={loading}>
+      <section
+        ref={listTop}
+        className="list"
+        aria-label={t.charges.listLabel}
+        aria-busy={loading}
+      >
         <ChargeFilterBar
           filters={query.filters}
           options={options}
@@ -181,14 +186,14 @@ export function App() {
           <div className="summary">
             <p className="empty" role="status">
               {page.total > 0
-                ? formatCount(page.total)
+                ? t.charges.count(page.total)
                 : filtered
-                  ? 'Nenhum carregamento corresponde aos filtros.'
-                  : 'Ainda não há carregamentos registados.'}
+                  ? t.charges.noMatches
+                  : t.charges.empty}
             </p>
             {page.total > 0 && (
               <a href={exportUrl(query.filters)} download>
-                Exportar para CSV
+                {t.charges.export}
               </a>
             )}
           </div>
@@ -218,9 +223,9 @@ export function App() {
                     window.scrollTo({ top: 0 })
                   }}
                 >
-                  Editar
+                  {t.edit}
                 </button>
-                <button onClick={() => remove(charge)}>Apagar</button>
+                <button onClick={() => remove(charge)}>{t.remove}</button>
               </div>
             </li>
           ))}

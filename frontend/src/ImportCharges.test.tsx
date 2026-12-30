@@ -44,14 +44,17 @@ test('imports only after the summary is confirmed', async () => {
 test('lists the errors by line and does not offer to import', async () => {
   const errors = Array.from({ length: 25 }, (_, index) => ({
     line: index + 2,
-    message: 'data inválida',
+    problems: [
+      { code: 'date' as const, columns: '' },
+      { code: 'unknown_column' as const, columns: 'preço' },
+    ],
   }))
   vi.mocked(checkImport).mockResolvedValue({ new: 0, duplicates: 0, errors })
   await choose()
 
   const alert = await screen.findByRole('alert')
   expect(alert.textContent).toContain('tem 25 erros')
-  expect(alert.textContent).toContain('Linha 2: data inválida')
+  expect(alert.textContent).toContain('Linha 2: data inválida (use AAAA-MM-DD ou DD/MM/AAAA); coluna desconhecida: preço')
   expect(alert.textContent).toContain('E mais 5.')
   expect(screen.queryByRole('button')).toBeNull()
 })

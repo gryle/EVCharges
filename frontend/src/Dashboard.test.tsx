@@ -63,8 +63,8 @@ test('shows the metrics of the month', async () => {
   expect(tile('kWh')).toBe('50,5')
   expect(tile('Custo')).toMatch(/^65,00\s€$/)
   expect(tile('Plafond remanescente')).toMatch(/^-35,00\s€$/)
-  expect(tile('Custo/kWh no mês')).toBe('1,287 €')
-  expect(tile('Custo/kWh desde sempre')).toBe('0,448 €')
+  expect(tile('Custo/kWh no mês')).toMatch(/^1,287\s€$/)
+  expect(tile('Custo/kWh desde sempre')).toMatch(/^0,448\s€$/)
   expect(screen.getByText(/− 10,00\s€ de excesso anterior/)).toBeTruthy()
   expect(screen.getByText('a descontar no mês seguinte')).toBeTruthy()
 

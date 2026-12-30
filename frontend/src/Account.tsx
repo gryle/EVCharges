@@ -1,20 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, changePassword } from './api'
+import { useI18n, type ErrorKey } from './i18n'
 
 const EMPTY = { current: '', next: '', confirmation: '' }
 
 export function Account({ username }: { username: string }) {
+  const { t } = useI18n()
   const [values, setValues] = useState(EMPTY)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
   const [changed, setChanged] = useState(false)
   const [saving, setSaving] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setError('')
+    setError(null)
     setChanged(false)
     if (values.next !== values.confirmation) {
-      setError('As passwords novas não são iguais.')
+      setError('differentNewPasswords')
       return
     }
     setSaving(true)
@@ -45,29 +47,28 @@ export function Account({ username }: { username: string }) {
 
   return (
     <main>
-      <h1>A minha conta</h1>
+      <h1>{t.account.title}</h1>
       <form className="card" onSubmit={submit}>
-        <h2>Alterar password</h2>
+        <h2>{t.account.changePassword}</h2>
         {/* Tells password managers which account to update. */}
         <input type="text" hidden readOnly autoComplete="username" value={username} />
         <div className="fields">
-          {field('current', 'Password atual')}
-          {field('next', 'Password nova', 8)}
-          {field('confirmation', 'Repetir password nova')}
+          {field('current', t.account.currentPassword)}
+          {field('next', t.account.newPassword, 8)}
+          {field('confirmation', t.account.repeatNewPassword)}
         </div>
         <p className="hint">
-          A password tem de ter pelo menos 8 caracteres. Ao alterá-la, a sessão termina nos outros
-          dispositivos.
+          {t.auth.passwordHint} {t.account.sessionsHint}
         </p>
         {error && (
           <p className="error" role="alert">
-            {error}
+            {t.errors[error]}
           </p>
         )}
-        {changed && <p role="status">Password alterada.</p>}
+        {changed && <p role="status">{t.account.changed}</p>}
         <div className="actions">
           <button className="primary" disabled={saving}>
-            Alterar password
+            {t.account.changePassword}
           </button>
         </div>
       </form>
@@ -75,9 +76,9 @@ export function Account({ username }: { username: string }) {
   )
 }
 
-function describe(failure: unknown) {
+function describe(failure: unknown): ErrorKey {
   const status = failure instanceof ApiError ? failure.status : 0
-  if (status === 403) return 'A password atual está errada.'
-  if (status === 422) return 'A password nova tem de ter entre 8 e 200 caracteres.'
-  return 'Não foi possível alterar a password.'
+  if (status === 403) return 'wrongCurrentPassword'
+  if (status === 422) return 'invalidNewPassword'
+  return 'changePassword'
 }

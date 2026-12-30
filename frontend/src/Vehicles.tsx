@@ -7,17 +7,18 @@ import {
   type Vehicle,
   type VehicleInput,
 } from './api'
+import { useI18n, type ErrorKey } from './i18n'
 
 const isConflict = (failure: unknown) => failure instanceof ApiError && failure.status === 409
 
 export function Vehicles() {
+  const { t } = useI18n()
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null)
   const [editing, setEditing] = useState<Vehicle | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
 
   const load = useCallback(
-    () =>
-      listVehicles().then(setVehicles, () => setError('Não foi possível carregar os veículos.')),
+    () => listVehicles().then(setVehicles, () => setError('loadVehicles')),
     [],
   )
 
@@ -26,15 +27,11 @@ export function Vehicles() {
   }, [load])
 
   async function save(vehicle: VehicleInput) {
-    setError('')
+    setError(null)
     try {
       await saveVehicle(vehicle, editing?.id)
     } catch (failure) {
-      setError(
-        isConflict(failure)
-          ? 'Já existe um veículo com esta matrícula.'
-          : 'Não foi possível guardar o veículo.',
-      )
+      setError(isConflict(failure) ? 'plateTaken' : 'saveVehicle')
       return false
     }
     setEditing(null)
@@ -43,16 +40,12 @@ export function Vehicles() {
   }
 
   async function remove(vehicle: Vehicle) {
-    if (!window.confirm(`Apagar o veículo ${vehicle.plate}?`)) return
-    setError('')
+    if (!window.confirm(t.vehicles.confirmRemove(vehicle.plate))) return
+    setError(null)
     try {
       await deleteVehicle(vehicle.id)
     } catch (failure) {
-      setError(
-        isConflict(failure)
-          ? 'Este veículo tem carregamentos registados, por isso não pode ser apagado.'
-          : 'Não foi possível apagar o veículo.',
-      )
+      setError(isConflict(failure) ? 'vehicleInUse' : 'removeVehicle')
       return
     }
     if (editing?.id === vehicle.id) setEditing(null)
@@ -61,7 +54,7 @@ export function Vehicles() {
 
   return (
     <main>
-      <h1>Veículos</h1>
+      <h1>{t.pages.vehicles}</h1>
       <VehicleForm
         key={editing?.id ?? 'new'}
         editing={editing}
@@ -70,10 +63,10 @@ export function Vehicles() {
       />
       {error && (
         <p className="error" role="alert">
-          {error}
+          {t.errors[error]}
         </p>
       )}
-      {vehicles?.length === 0 && <p className="empty">Ainda não há veículos registados.</p>}
+      {vehicles?.length === 0 && <p className="empty">{t.vehicles.empty}</p>}
       <ul className="charges">
         {vehicles?.map((vehicle) => (
           <li key={vehicle.id} className="card">
@@ -90,9 +83,9 @@ export function Vehicles() {
                   window.scrollTo({ top: 0 })
                 }}
               >
-                Editar
+                {t.edit}
               </button>
-              <button onClick={() => remove(vehicle)}>Apagar</button>
+              <button onClick={() => remove(vehicle)}>{t.remove}</button>
             </div>
           </li>
         ))}
@@ -110,6 +103,7 @@ interface FormProps {
 }
 
 function VehicleForm({ editing, onSave, onCancel }: FormProps) {
+  const { t } = useI18n()
   const [values, setValues] = useState<VehicleInput>(
     editing ? { brand: editing.brand, model: editing.model, plate: editing.plate } : NEW,
   )
@@ -138,19 +132,19 @@ function VehicleForm({ editing, onSave, onCancel }: FormProps) {
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>{editing ? 'Editar veículo' : 'Novo veículo'}</h2>
+      <h2>{editing ? t.vehicles.editTitle : t.vehicles.newTitle}</h2>
       <div className="fields">
-        {field('brand', 'Marca', 100)}
-        {field('model', 'Modelo', 100)}
-        {field('plate', 'Matrícula', 20)}
+        {field('brand', t.vehicles.brand, 100)}
+        {field('model', t.vehicles.model, 100)}
+        {field('plate', t.vehicles.plate, 20)}
       </div>
       <div className="actions">
         <button className="primary" disabled={saving}>
-          {editing ? 'Guardar alterações' : 'Adicionar'}
+          {editing ? t.saveChanges : t.add}
         </button>
         {editing && (
           <button type="button" onClick={onCancel}>
-            Cancelar
+            {t.cancel}
           </button>
         )}
       </div>
