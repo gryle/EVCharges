@@ -2,6 +2,7 @@ import pytest
 from alembic import command
 
 CHARGE = {
+    "vehicle_id": 1,
     "date": "2026-12-20",
     "kwh": "32.451",
     "cost": "12.98",
@@ -62,6 +63,8 @@ def test_comments_are_optional(client):
         {"network": ""},
         {"comments": "x" * 1001},
         {"date": "20-12-2026"},
+        {"vehicle_id": None},
+        {"vehicle_id": 99},
     ],
 )
 def test_invalid_charge_is_rejected(client, change):
@@ -142,4 +145,5 @@ def test_options(client):
         "locations": ["Lisboa", "Porto"],
         "networks": ["Mobi.e", "Tesla"],
         "ceme_cards": ["Cartão A"],
+        "without_vehicle": 0,
     }

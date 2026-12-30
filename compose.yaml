@@ -23,6 +23,7 @@ services:
       POSTGRES_USER: evcharges
       POSTGRES_DB: evcharges
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
     depends_on:
       db:
         condition: service_healthy

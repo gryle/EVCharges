@@ -1,6 +1,7 @@
 import pytest
 
 CHARGE = {
+    "vehicle_id": 1,
     "date": "2026-12-20",
     "kwh": "32.451",
     "cost": "12.98",
@@ -9,7 +10,7 @@ CHARGE = {
     "ceme_card": "Cartão A",
     "comments": None,
 }
-HEADER = "data;kwh;custo;local;rede;cartao_ceme;comentarios"
+HEADER = "data;kwh;custo;local;rede;cartao_ceme;comentarios;matricula"
 
 
 def add(client, **change):
@@ -36,8 +37,8 @@ def test_export_oldest_first(client):
     assert response.content.startswith(b"\xef\xbb\xbf")
     assert lines(response) == [
         HEADER,
-        "2026-12-01;20,000;0,00;Lisboa;Tesla;;",
-        "2026-12-20;32,451;12,98;Lisboa;Mobi.e;Cartão A;",
+        "2026-12-01;20,000;0,00;Lisboa;Tesla;;;AA-00-BB",
+        "2026-12-20;32,451;12,98;Lisboa;Mobi.e;Cartão A;;AA-00-BB",
     ]
 
 
@@ -55,7 +56,7 @@ def test_export_follows_the_filters(client, filters, match):
     add(client, comments="included", **match)
 
     [_, row] = lines(export(client, **filters))
-    assert row.endswith(";included")
+    assert row.endswith(";included;AA-00-BB")
 
 
 def test_invalid_month(client):
@@ -67,7 +68,7 @@ def test_export_without_charges_has_only_the_header(client):
 
 
 def test_export_is_not_paginated(client):
-    rows = "".join(f"2026-12-20;{n};1;Lisboa;Tesla;;\n" for n in range(1, 302))
+    rows = "".join(f"2026-12-20;{n};1;Lisboa;Tesla;;;AA-00-BB\n" for n in range(1, 302))
     client.post("/api/charges/import", content=f"{HEADER}\n{rows}".encode())
     assert len(lines(export(client))) == 302
 
@@ -75,7 +76,8 @@ def test_export_is_not_paginated(client):
 def test_exported_file_can_be_imported_back(client):
     add(client, comments='Posto "lento"; lugar 3\nPiso -1, à direita')
     add(client, comments="=1+1", location='"Casa"; garagem')
-    add(client, date="2026-12-01", network="Tesla", ceme_card=None)
+    client.post("/api/vehicles", json={"brand": "Kia", "model": "EV3", "plate": "CC-11-DD"})
+    add(client, date="2026-12-01", network="Tesla", ceme_card=None, vehicle_id=2)
     before = client.get("/api/charges").json()
     content = export(client).content
 

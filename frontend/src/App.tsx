@@ -4,27 +4,38 @@ import {
   exportUrl,
   listCharges,
   listOptions,
+  listVehicles,
   PAGE_SIZE,
   saveCharge,
   type Charge,
   type ChargeInput,
   type ChargeOptions,
   type ChargePage,
+  type Vehicle,
 } from './api'
+import { AssignVehicle } from './AssignVehicle'
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
 import { ChargeForm } from './ChargeForm'
 import { formatCost, formatCostPerKwh, formatDate, formatKwh } from './format'
 import { ImportCharges } from './ImportCharges'
 import { Pages } from './Pages'
+import { describeVehicle } from './VehicleSelect'
 
 const formatCount = (count: number) =>
   `${count.toLocaleString('pt-PT')} ${count === 1 ? 'carregamento' : 'carregamentos'}`
 
-const NO_OPTIONS: ChargeOptions = { months: [], locations: [], networks: [], ceme_cards: [] }
+const NO_OPTIONS: ChargeOptions = {
+  months: [],
+  locations: [],
+  networks: [],
+  ceme_cards: [],
+  without_vehicle: 0,
+}
 
 export function App() {
   const [query, setQuery] = useState({ filters: NO_FILTERS, offset: 0 })
   const [page, setPage] = useState<ChargePage | null>(null)
+  const [vehicles, setVehicles] = useState<Vehicle[] | null>(null)
   const [options, setOptions] = useState(NO_OPTIONS)
   // Goes up after each change, to read the list and the options again.
   const [version, setVersion] = useState(0)
@@ -77,6 +88,10 @@ export function App() {
     }
   }, [version])
 
+  useEffect(() => {
+    listVehicles().then(setVehicles, () => setLoadError('Não foi possível carregar os veículos.'))
+  }, [])
+
   function goTo(offset: number) {
     setQuery({ ...query, offset })
     listTop.current?.scrollIntoView()
@@ -108,20 +123,44 @@ export function App() {
     setVersion((value) => value + 1)
   }
 
+  function vehicleOf(charge: Charge) {
+    const vehicle = vehicles?.find(({ id }) => id === charge.vehicle_id)
+    if (vehicle) return describeVehicle(vehicle)
+    return vehicles && charge.vehicle_id === null ? 'Sem veículo' : ''
+  }
+
+  const refresh = () => setVersion((value) => value + 1)
   const loading = answered?.query !== query || answered.version !== version
   const filtered = Object.values(query.filters).some(Boolean)
 
   return (
     <main>
       <h1>Carregamentos</h1>
-      <ChargeForm
-        key={editing?.id ?? 'new'}
-        options={options}
-        editing={editing}
-        onSave={save}
-        onCancel={() => setEditing(null)}
-      />
-      <ImportCharges onImported={() => setVersion((value) => value + 1)} />
+      {vehicles?.length === 0 && (
+        <p className="card">
+          Para registar carregamentos, <a href="#veiculos">regista primeiro o teu veículo</a>.
+        </p>
+      )}
+      {vehicles && vehicles.length > 0 && (
+        <>
+          <ChargeForm
+            key={editing?.id ?? 'new'}
+            vehicles={vehicles}
+            options={options}
+            editing={editing}
+            onSave={save}
+            onCancel={() => setEditing(null)}
+          />
+          <ImportCharges vehicles={vehicles} onImported={refresh} />
+          {options.without_vehicle > 0 && (
+            <AssignVehicle
+              count={options.without_vehicle}
+              vehicles={vehicles}
+              onAssigned={refresh}
+            />
+          )}
+        </>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -163,6 +202,7 @@ export function App() {
                   {formatDate(charge.date)} · {charge.network}
                   {charge.ceme_card && ` · ${charge.ceme_card}`}
                 </span>
+                <span>{vehicleOf(charge)}</span>
                 {charge.comments && <p className="comments">{charge.comments}</p>}
               </div>
               <div className="amounts">
@@ -172,6 +212,7 @@ export function App() {
               </div>
               <div className="actions">
                 <button
+                  disabled={!vehicles?.length}
                   onClick={() => {
                     setEditing(charge)
                     window.scrollTo({ top: 0 })

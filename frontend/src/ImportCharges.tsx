@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
-import { checkImport, importCharges, type ImportReport } from './api'
+import { checkImport, importCharges, type ImportReport, type Vehicle } from './api'
+import { defaultVehicle, VehicleSelect } from './VehicleSelect'
 
 const MAX_ERRORS_SHOWN = 20
 
@@ -7,10 +8,12 @@ const count = (total: number, one: string, many: string) =>
   `${total.toLocaleString('pt-PT')} ${total === 1 ? one : many}`
 
 interface Props {
+  vehicles: Vehicle[]
   onImported: () => void
 }
 
-export function ImportCharges({ onImported }: Props) {
+export function ImportCharges({ vehicles, onImported }: Props) {
+  const [vehicle, setVehicle] = useState(defaultVehicle(vehicles))
   const [checked, setChecked] = useState<{ file: File; report: ImportReport } | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
@@ -26,7 +29,7 @@ export function ImportCharges({ onImported }: Props) {
     setFailure('')
     setBusy(true)
     try {
-      setChecked({ file, report: await checkImport(file) })
+      setChecked({ file, report: await checkImport(file, vehicle) })
     } catch {
       setFailure('Não foi possível ler o ficheiro. O tamanho máximo é 10 MB.')
     }
@@ -37,7 +40,7 @@ export function ImportCharges({ onImported }: Props) {
     setFailure('')
     setBusy(true)
     try {
-      const report = await importCharges(file)
+      const report = await importCharges(file, vehicle)
       setChecked(null)
       setDone(`${count(report.new, 'carregamento importado', 'carregamentos importados')}.`)
       onImported()
@@ -53,13 +56,25 @@ export function ImportCharges({ onImported }: Props) {
       <p>
         Use o <a href="/modelo-carregamentos.csv" download>modelo</a> ou um ficheiro com estas
         colunas. O cartão CEME é opcional e só existe na rede Mobi.e; os
-        comentários também são opcionais.
+        comentários também são opcionais. A matrícula é a de um dos teus veículos; as linhas sem
+        matrícula ficam no veículo escolhido em baixo.
       </p>
       <pre>
-        {'data;kwh;custo;local;rede;cartao_ceme;comentarios\n'}
-        {'2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A;Posto lento\n'}
-        {'16/01/2026;20,1;8,04;Porto;Tesla;;'}
+        {'data;kwh;custo;local;rede;cartao_ceme;comentarios;matricula\n'}
+        {'2026-01-15;32,45;12,98;Lisboa;Mobi.e;Cartão A;Posto lento;AA-00-BB\n'}
+        {'16/01/2026;20,1;8,04;Porto;Tesla;;;AA-00-BB'}
       </pre>
+      <VehicleSelect
+        label="Veículo das linhas sem matrícula"
+        vehicles={vehicles}
+        value={vehicle}
+        disabled={busy}
+        onChange={(value) => {
+          setVehicle(value)
+          // The file was checked with the previous vehicle.
+          setChecked(null)
+        }}
+      />
       <label>
         Ficheiro CSV
         <input type="file" accept=".csv,text/csv" disabled={busy} onChange={check} />

@@ -6,6 +6,10 @@ import { ImportCharges } from './ImportCharges'
 
 vi.mock('./api')
 
+const vehicles = [
+  { id: 1, brand: 'Renault', model: 'Zoe', plate: 'AA-00-BB' },
+  { id: 2, brand: 'Kia', model: 'EV3', plate: 'CC-11-DD' },
+]
 const file = new File(['data;kwh'], 'carregamentos.csv', { type: 'text/csv' })
 
 afterEach(() => {
@@ -15,7 +19,7 @@ afterEach(() => {
 
 async function choose() {
   const onImported = vi.fn()
-  render(<ImportCharges onImported={onImported} />)
+  render(<ImportCharges vehicles={vehicles} onImported={onImported} />)
   await userEvent.click(screen.getByText('Importar de CSV'))
   await userEvent.upload(screen.getByLabelText('Ficheiro CSV'), file)
   return onImported
@@ -33,7 +37,7 @@ test('imports only after the summary is confirmed', async () => {
 
   await userEvent.click(screen.getByRole('button', { name: 'Importar 2 carregamentos' }))
   expect(await screen.findByText('2 carregamentos importados.')).toBeTruthy()
-  expect(importCharges).toHaveBeenCalledWith(file)
+  expect(importCharges).toHaveBeenCalledWith(file, '')
   expect(onImported).toHaveBeenCalledOnce()
 })
 
@@ -65,4 +69,15 @@ test('says so when the file cannot be sent', async () => {
   await choose()
 
   expect((await screen.findByRole('alert')).textContent).toMatch(/10 MB/)
+})
+
+test('checks the file again after another vehicle is chosen', async () => {
+  vi.mocked(checkImport).mockResolvedValue({ new: 2, duplicates: 0, errors: [] })
+  await choose()
+  await screen.findByRole('button', { name: 'Importar 2 carregamentos' })
+
+  await userEvent.selectOptions(screen.getByLabelText('Veículo das linhas sem matrícula'), '2')
+  expect(screen.queryByRole('button', { name: 'Importar 2 carregamentos' })).toBeNull()
+  await userEvent.upload(screen.getByLabelText('Ficheiro CSV'), file)
+  expect(checkImport).toHaveBeenLastCalledWith(file, '2')
 })

@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     postgres_user: str = "evcharges"
     postgres_password: str = "evcharges"
     postgres_db: str = "evcharges"
+    # The first user can register even when this is off.
+    registration_enabled: bool = True
 
     @property
     def database_url(self) -> URL:

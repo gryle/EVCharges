@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import type { Charge, ChargeInput, ChargeOptions } from './api'
+import type { Charge, ChargeInput, ChargeOptions, Vehicle } from './api'
+import { defaultVehicle, VehicleSelect } from './VehicleSelect'
 
 const DEFAULT_NETWORKS = ['Mobi.e', 'Tesla', 'Continente']
 
@@ -11,13 +12,14 @@ export const isMobie = (network: string) =>
 const today = () => new Date().toLocaleDateString('sv-SE')
 
 interface Props {
+  vehicles: Vehicle[]
   options: ChargeOptions
   editing: Charge | null
   onSave: (charge: ChargeInput) => Promise<boolean>
   onCancel: () => void
 }
 
-export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
+export function ChargeForm({ vehicles, options, editing, onSave, onCancel }: Props) {
   const [values, setValues] = useState({
     date: editing?.date ?? today(),
     kwh: editing ? String(Number(editing.kwh)).replace('.', ',') : '',
@@ -27,6 +29,9 @@ export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
     ceme_card: editing?.ceme_card ?? '',
     comments: editing?.comments ?? '',
   })
+  const [vehicle, setVehicle] = useState(
+    editing ? String(editing.vehicle_id ?? '') : defaultVehicle(vehicles),
+  )
   const [saving, setSaving] = useState(false)
 
   const field = (name: keyof typeof values) => ({
@@ -41,6 +46,7 @@ export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
     setSaving(true)
     const saved = await onSave({
       ...values,
+      vehicle_id: Number(vehicle),
       kwh: values.kwh.trim().replace(',', '.'),
       cost: values.cost.trim().replace(',', '.'),
       ceme_card: isMobie(values.network) ? values.ceme_card.trim() || null : null,
@@ -54,6 +60,13 @@ export function ChargeForm({ options, editing, onSave, onCancel }: Props) {
     <form className="card" onSubmit={submit}>
       <h2>{editing ? 'Editar carregamento' : 'Novo carregamento'}</h2>
       <div className="fields">
+        <VehicleSelect
+          label="Veículo"
+          vehicles={vehicles}
+          value={vehicle}
+          required
+          onChange={setVehicle}
+        />
         <label>
           Data
           <input type="date" required {...field('date')} />

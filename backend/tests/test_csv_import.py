@@ -10,11 +10,11 @@ HEADER = "data;kwh;custo;local;rede;cartao_ceme\n"
 ROW = "2026-12-20;32,451;12,98;Lisboa;Mobi.e;Cartão A\n"
 
 
-def send(client, text, *, dry_run=False, encoding="utf-8"):
+def send(client, text, *, dry_run=False, encoding="utf-8", vehicle_id: int | None = 1):
     content = text if isinstance(text, bytes) else text.encode(encoding)
     return client.post(
         "/api/charges/import",
-        params={"dry_run": dry_run},
+        params={"dry_run": dry_run, **({"vehicle_id": vehicle_id} if vehicle_id else {})},
         content=content,
         headers={"Content-Type": "text/csv"},
     )
@@ -33,6 +33,7 @@ def test_import(client):
     assert charges() == [
         {
             "id": 1,
+            "vehicle_id": 1,
             "date": "2026-12-20",
             "kwh": "32.451",
             "cost": "12.98",
@@ -44,6 +45,7 @@ def test_import(client):
         },
         {
             "id": 2,
+            "vehicle_id": 1,
             "date": "2026-12-19",
             "kwh": "20.000",
             "cost": "0.00",
@@ -84,6 +86,7 @@ def test_accepted_variants(client, text, encoding):
     [charge] = charges()
     del charge["id"]
     assert charge == {
+        "vehicle_id": 1,
         "date": "2026-12-20",
         "kwh": "32.451",
         "cost": "12.98",
@@ -163,3 +166,42 @@ def test_thousands_of_rows(client):
     rows = "".join(f"2026-12-20;{n},5;1;Lisboa;Tesla;\n" for n in range(1, 10_001))
     assert send(client, HEADER + rows).json()["new"] == 10_000
     assert send(client, HEADER + rows).json() == {"new": 0, "duplicates": 10_000, "errors": []}
+
+
+PLATE_HEADER = HEADER.replace("\n", ";matricula\n")
+
+
+def with_plate(plate):
+    return ROW.replace("\n", f";{plate}\n")
+
+
+def test_vehicle_comes_from_the_plate_or_else_from_the_request(client):
+    client.post("/api/vehicles", json={"brand": "Kia", "model": "EV3", "plate": "CC-11-DD"})
+    text = PLATE_HEADER + with_plate("cc 11 dd") + with_plate("")
+    assert send(client, text, vehicle_id=1).json() == {"new": 2, "duplicates": 0, "errors": []}
+    assert [charge["vehicle_id"] for charge in charges()] == [2, 1]
+
+
+def test_row_without_a_known_vehicle_is_an_error(client, other):
+    other.post("/api/vehicles", json={"brand": "Kia", "model": "EV3", "plate": "CC-11-DD"})
+    text = PLATE_HEADER + with_plate("") + with_plate("CC-11-DD") + with_plate("AA-00-BB")
+    errors = send(client, text, vehicle_id=None).json()["errors"]
+    assert [error["line"] for error in errors] == [2, 3]
+    assert "matrícula" in errors[0]["message"]
+    assert send(client, HEADER + ROW, vehicle_id=2).status_code == 422
+    assert charges() == []
+
+
+def test_equal_charges_of_two_vehicles_are_not_duplicates(client):
+    client.post("/api/vehicles", json={"brand": "Kia", "model": "EV3", "plate": "CC-11-DD"})
+    first, second = with_plate("AA-00-BB"), with_plate("CC-11-DD")
+    send(client, PLATE_HEADER + first)
+    assert send(client, PLATE_HEADER + second).json()["new"] == 1
+    assert send(client, PLATE_HEADER + second + first).json()["duplicates"] == 2
+    # A file from before there were vehicles, whatever the vehicle chosen now.
+    assert send(client, HEADER + ROW + ROW, vehicle_id=2).json()["duplicates"] == 2
+
+
+def test_other_users_charges_are_not_duplicates(client, other):
+    send(client, HEADER + ROW)
+    assert send(other, HEADER + ROW, vehicle_id=2).json()["new"] == 1

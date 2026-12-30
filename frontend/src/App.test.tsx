@@ -3,19 +3,25 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import {
+  assignVehicle,
   checkImport,
   deleteCharge,
   importCharges,
   listCharges,
   listOptions,
+  listVehicles,
   saveCharge,
   type Charge,
 } from './api'
 
 vi.mock('./api', { spy: true })
 
+const vehicle = { id: 1, brand: 'Renault', model: 'Zoe', plate: 'AA-00-BB' }
+const second = { id: 2, brand: 'Kia', model: 'EV3', plate: 'CC-11-DD' }
+
 const charge: Charge = {
   id: 7,
+  vehicle_id: 1,
   date: '2026-12-20',
   kwh: '32.450',
   cost: '12.98',
@@ -33,7 +39,10 @@ beforeEach(() => {
     locations: ['Lisboa'],
     networks: ['Mobi.e'],
     ceme_cards: ['Cartão A'],
+    without_vehicle: 0,
   })
+  vi.mocked(listVehicles).mockResolvedValue([vehicle])
+  vi.mocked(assignVehicle).mockResolvedValue()
   vi.mocked(deleteCharge).mockResolvedValue()
   Element.prototype.scrollIntoView = vi.fn()
   vi.mocked(saveCharge).mockResolvedValue()
@@ -45,7 +54,7 @@ afterEach(() => {
 })
 
 async function fillForm(network: string) {
-  await userEvent.type(screen.getByLabelText('kWh'), '32,45')
+  await userEvent.type(await screen.findByLabelText('kWh'), '32,45')
   await userEvent.type(screen.getByLabelText('Custo (€)'), '12,98')
   await userEvent.type(screen.getByLabelText('Local'), 'Lisboa')
   await userEvent.type(screen.getByLabelText('Rede'), network)
@@ -194,4 +203,47 @@ test('has nothing to export without charges', async () => {
   render(<App />)
   await screen.findByText('Ainda não há carregamentos registados.')
   expect(screen.queryByRole('link', { name: 'Exportar para CSV' })).toBeNull()
+})
+
+test('registers the charge in the only vehicle', async () => {
+  render(<App />)
+  await fillForm('Tesla')
+  await userEvent.click(screen.getByRole('button', { name: 'Registar' }))
+  expect(saveCharge).toHaveBeenCalledWith(expect.objectContaining({ vehicle_id: 1 }), undefined)
+})
+
+test('asks which vehicle was charged when there are several', async () => {
+  vi.mocked(listVehicles).mockResolvedValue([vehicle, second])
+  render(<App />)
+  await fillForm('Tesla')
+  await userEvent.click(screen.getByRole('button', { name: 'Registar' }))
+  expect(saveCharge).not.toHaveBeenCalled()
+
+  await userEvent.selectOptions(screen.getByLabelText('Veículo'), 'Kia EV3 · CC-11-DD')
+  await userEvent.click(screen.getByRole('button', { name: 'Registar' }))
+  expect(saveCharge).toHaveBeenCalledWith(expect.objectContaining({ vehicle_id: 2 }), undefined)
+})
+
+test('asks for a vehicle before the first charge', async () => {
+  vi.mocked(listVehicles).mockResolvedValue([])
+  render(<App />)
+  const link = await screen.findByRole('link', { name: 'regista primeiro o teu veículo' })
+  expect(link.getAttribute('href')).toBe('#veiculos')
+  expect(screen.queryByRole('button', { name: 'Registar' })).toBeNull()
+})
+
+test('gives a vehicle to the charges from before there were vehicles', async () => {
+  vi.mocked(listVehicles).mockResolvedValue([vehicle, second])
+  const options = { months: [], locations: [], networks: [], ceme_cards: [] }
+  vi.mocked(listOptions).mockResolvedValue({ ...options, without_vehicle: 3 })
+  vi.mocked(listCharges).mockResolvedValue({ items: [{ ...charge, vehicle_id: null }], total: 1 })
+  render(<App />)
+  await screen.findByText('3 carregamentos sem veículo')
+  expect(screen.getByText('Sem veículo')).toBeTruthy()
+
+  vi.mocked(listOptions).mockResolvedValue({ ...options, without_vehicle: 0 })
+  await userEvent.selectOptions(screen.getByLabelText('Veículo a associar'), 'Kia EV3 · CC-11-DD')
+  await userEvent.click(screen.getByRole('button', { name: 'Associar a todos' }))
+  expect(assignVehicle).toHaveBeenCalledWith(2)
+  await waitFor(() => expect(screen.queryByText('3 carregamentos sem veículo')).toBeNull())
 })

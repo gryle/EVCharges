@@ -7,6 +7,7 @@ def add_charge(client, date, cost, kwh="10", card="Cartão A", network="Mobi.e",
     response = client.post(
         "/api/charges",
         json={
+            "vehicle_id": 1,
             "date": date,
             "kwh": kwh,
             "cost": cost,

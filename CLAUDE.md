@@ -1,16 +1,17 @@
 # EVCharges
 
-Aplicação web pessoal (um só utilizador, sem login) para registar carregamentos de um veículo
-elétrico. O Nuno define o que quer; o Claude desenvolve.
+Aplicação web para registar carregamentos de veículos elétricos, com contas de utilizador. O Nuno
+define o que quer; o Claude desenvolve.
 
 ## Estrutura
 
 - `backend/`: Python 3.13, FastAPI, SQLAlchemy 2, Alembic, psycopg 3; dependências com `uv`.
   `app/models.py` tem as tabelas, `app/schemas.py` a validação, `app/main.py` os endpoints dos
   carregamentos, `app/csv_import.py` e `app/csv_export.py` a importação e a exportação de CSV,
-  `app/budgets.py` os endpoints dos plafonds e `app/stats.py` as estatísticas e os saldos.
-- `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API e
-  `src/Shell.tsx` a navegação entre páginas.
+  `app/auth.py` as contas e as sessões, `app/vehicles.py` os endpoints dos veículos,
+  `app/budgets.py` os dos plafonds e `app/stats.py` as estatísticas e os saldos.
+- `frontend/`: React, TypeScript e Vite. `src/api.ts` concentra as chamadas à API,
+  `src/Auth.tsx` o registo e o login e `src/Shell.tsx` a navegação entre páginas.
 - `compose.yaml`: `db` (PostgreSQL), `backend` e `frontend` (nginx, que serve o React e encaminha
   `/api`). Só o `frontend` publica uma porta. `compose.override.example.yaml` é o exemplo para o
   expor através do Traefik.
@@ -42,6 +43,13 @@ as dependências.
 
 ## Regras do domínio
 
+- Cada utilizador só vê e altera os seus dados. Todos os endpoints, exceto `/api/auth` e
+  `/api/health`, dependem de `CurrentUser` e filtram as consultas por `user_id`.
+- Sem utilizadores, a aplicação obriga a criar o primeiro, mesmo com `REGISTRATION_ENABLED=false`.
+  Esse utilizador fica com os dados anteriores às contas, que têm `user_id` vazio.
+- Cada carregamento tem um veículo do mesmo utilizador, garantido pela API e por uma chave
+  estrangeira composta. Só os carregamentos anteriores aos veículos podem não o ter.
+- As matrículas são guardadas na forma de `canonical_plate`, única por utilizador.
 - O cartão CEME só existe em carregamentos na rede Mobi.e, onde é opcional. A regra é garantida
   pela API e por um CHECK na base de dados.
 - A rede é texto livre com sugestões. Todas as grafias de Mobi.e são guardadas como `Mobi.e`; a
@@ -55,6 +63,7 @@ as dependências.
 - Os filtros são os mesmos na lista e no dashboard (`ChargeFilterBar`) e não deixam combinar um
   cartão CEME com uma rede que não seja Mobi.e.
 - Os comentários são opcionais e não contam para decidir se um carregamento importado é repetido.
+  O veículo só conta quando a linha e o carregamento registado o indicam.
 - Um CSV exportado tem de poder ser importado de novo sem perder nem alterar dados.
 - kWh e custo são `Decimal`/`NUMERIC`, nunca `float`, e viajam em JSON como texto.
 

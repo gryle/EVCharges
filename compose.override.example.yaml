@@ -2,8 +2,8 @@
 # Copiar para compose.override.yaml, que o Docker Compose junta sozinho ao compose.yaml, e definir
 # APP_HOST no ficheiro .env.
 #
-# A aplicação não tem login: se o Traefik for acessível a partir da Internet, acrescentar
-# autenticação (ver o label "middlewares").
+# Se o Traefik for acessível a partir da Internet, criar logo o primeiro utilizador, definir
+# REGISTRATION_ENABLED=false no .env e limitar as tentativas de login (ver o label "middlewares").
 
 services:
   frontend:
@@ -20,9 +20,12 @@ services:
       # Nome do entrypoint HTTPS na configuração do Traefik.
       traefik.http.routers.evcharges.entrypoints: websecure
       traefik.http.routers.evcharges.tls: "true"
-      # Nome do certificate resolver e do middleware de autenticação, se existirem no Traefik.
+      # Nome do certificate resolver, se existir no Traefik.
       # traefik.http.routers.evcharges.tls.certresolver: letsencrypt
-      # traefik.http.routers.evcharges.middlewares: auth@file
+      # No máximo 20 pedidos por segundo de cada endereço, em média.
+      # traefik.http.middlewares.evcharges-limit.ratelimit.average: "20"
+      # traefik.http.middlewares.evcharges-limit.ratelimit.burst: "50"
+      # traefik.http.routers.evcharges.middlewares: evcharges-limit
       traefik.http.services.evcharges.loadbalancer.server.port: "80"
 
 networks:

@@ -14,6 +14,7 @@ export function Dashboard() {
     locations: [],
     networks: [],
     ceme_cards: [],
+    without_vehicle: 0,
   })
   // The filters are kept with their statistics, since newer ones may still be loading.
   const [answer, setAnswer] = useState<{ filters: ChargeFilters; stats: Stats } | null>(null)

@@ -1,6 +1,7 @@
 import calendar
 import datetime
 import re
+import unicodedata
 from decimal import Decimal
 from typing import Annotated, Self
 
@@ -17,12 +18,21 @@ from pydantic import (
 )
 from sqlalchemy import ColumnElement
 
-from app.models import MOBIE, Charge
+from app.models import MOBIE, Charge, User
 
 
 def canonical_network(value: str) -> str:
     """Store every spelling of Mobi.e the same way, since the CEME rule depends on it."""
     return MOBIE if value.lower().replace(".", "") == "mobie" else value
+
+
+def canonical_plate(value: str) -> str:
+    """Portuguese plates become AA-00-AA however they are typed; others are only tidied up."""
+    plate = " ".join(value.upper().split())
+    compact = re.sub(r"[ -]", "", plate)
+    if re.fullmatch(r"([A-Z]{2}|[0-9]{2}){3}", compact):
+        return "-".join((compact[:2], compact[2:4], compact[4:]))
+    return plate
 
 
 def blank_to_none(value: object) -> object:
@@ -51,7 +61,63 @@ Month = Annotated[
 ]
 
 
+class Credentials(BaseModel):
+    username: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            to_lower=True,
+            min_length=3,
+            max_length=100,
+            pattern=r"^[\w.@+-]+$",
+        ),
+    ]
+    # Normalised because devices differ in how they type accented letters.
+    password: Annotated[
+        str,
+        Field(min_length=8, max_length=200),
+        AfterValidator(lambda password: unicodedata.normalize("NFKC", password)),
+    ]
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+
+
+class AuthStatus(BaseModel):
+    user: UserOut | None
+    setup_required: bool  # there are no users yet
+    registration_open: bool
+
+
+class VehicleIn(BaseModel):
+    brand: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    plate: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=20),
+        AfterValidator(canonical_plate),
+    ]
+
+
+class VehicleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    brand: str
+    model: str
+    plate: str
+
+
+class VehicleChoice(BaseModel):
+    vehicle_id: int
+
+
 class ChargeIn(BaseModel):
+    vehicle_id: int
     date: datetime.date
     kwh: Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=3)]
     cost: Annotated[Decimal, Field(ge=0, max_digits=8, decimal_places=2)]
@@ -81,6 +147,7 @@ class ChargeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    vehicle_id: int | None
     date: datetime.date
     kwh: Decimal
     cost: Decimal
@@ -105,6 +172,7 @@ class ChargeOptions(BaseModel):
     locations: list[str]
     networks: list[str]
     ceme_cards: list[str]
+    without_vehicle: int  # how many charges
 
 
 class BudgetIn(BaseModel):
@@ -159,8 +227,9 @@ class ChargeFilters(BaseModel):
     network: str | None = None
     ceme_card: str | None = None
 
-    def conditions(self) -> list[ColumnElement[bool]]:
-        conditions = [
+    def conditions(self, user: User) -> list[ColumnElement[bool]]:
+        conditions = [Charge.user_id == user.id]
+        conditions += [
             getattr(Charge, name) == value
             for name in ("location", "network", "ceme_card")
             if (value := getattr(self, name)) is not None
