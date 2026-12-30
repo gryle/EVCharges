@@ -46,6 +46,16 @@ export const pt = {
     wantsAccount: 'Criar uma conta nova',
   },
 
+  account: {
+    title: 'A minha conta',
+    changePassword: 'Alterar password',
+    currentPassword: 'Password atual',
+    newPassword: 'Password nova',
+    repeatNewPassword: 'Repetir password nova',
+    sessionsHint: 'Ao alterá-la, a sessão termina nos outros dispositivos.',
+    changed: 'Password alterada.',
+  },
+
   charges: {
     vehicleFirst: (link: (text: string) => ReactNode): ReactNode => (
       <>Para registar carregamentos, {link('regista primeiro o teu veículo')}.</>
@@ -190,6 +200,10 @@ export const pt = {
     registrationClosed: 'A criação de novos utilizadores está desligada.',
     invalidUsername:
       'O utilizador só pode ter letras, números e os símbolos . _ - @ +, com pelo menos 3 caracteres.',
+    differentNewPasswords: 'As passwords novas não são iguais.',
+    wrongCurrentPassword: 'A password atual está errada.',
+    invalidNewPassword: 'A password nova tem de ter entre 8 e 200 caracteres.',
+    changePassword: 'Não foi possível alterar a password.',
     loadCharges: 'Não foi possível carregar os registos.',
     saveCharge: 'Não foi possível guardar o carregamento.',
     removeCharge: 'Não foi possível apagar o carregamento.',

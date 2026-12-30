@@ -44,6 +44,16 @@ export const en: Messages = {
     wantsAccount: 'Create a new account',
   },
 
+  account: {
+    title: 'My account',
+    changePassword: 'Change password',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    repeatNewPassword: 'Repeat new password',
+    sessionsHint: 'Changing it logs you out on your other devices.',
+    changed: 'Password changed.',
+  },
+
   charges: {
     vehicleFirst: (link) => <>To record charging sessions, {link('add your vehicle first')}.</>,
     listLabel: 'List of charging sessions',
@@ -185,6 +195,10 @@ export const en: Messages = {
     registrationClosed: 'New accounts are disabled.',
     invalidUsername:
       'The username can only have letters, numbers and the symbols . _ - @ +, with at least 3 characters.',
+    differentNewPasswords: 'The new passwords do not match.',
+    wrongCurrentPassword: 'The current password is wrong.',
+    invalidNewPassword: 'The new password must have between 8 and 200 characters.',
+    changePassword: 'Could not change the password.',
     loadCharges: 'Could not load the charging sessions.',
     saveCharge: 'Could not save the charging session.',
     removeCharge: 'Could not delete the charging session.',

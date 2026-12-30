@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from app.config import settings
 from app.db import SessionDep
 from app.models import CemeBudget, Charge, User, UserSession
-from app.schemas import AuthStatus, Credentials, UserOut
+from app.schemas import AuthStatus, Credentials, PasswordChange, UserOut
 
 router = APIRouter(prefix="/api/auth")
 
@@ -133,6 +133,24 @@ def login(data: Credentials, session: SessionDep, request: Request, response: Re
     start_session(session, user, request, response)
     session.commit()
     return user
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    data: PasswordChange,
+    session: SessionDep,
+    user: CurrentUser,
+    request: Request,
+    response: Response,
+) -> None:
+    """Ends every session of the user, and starts a new one for this browser."""
+    if not verify_password(data.current_password, user.password_hash):
+        # Not a 401, which means that there is no session.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A password atual está errada")
+    user.password_hash = hash_password(data.new_password)
+    session.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    start_session(session, user, request, response)
+    session.commit()
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

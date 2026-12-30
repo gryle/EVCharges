@@ -44,6 +44,16 @@ export const fr: Messages = {
     wantsAccount: 'Créer un nouveau compte',
   },
 
+  account: {
+    title: 'Mon compte',
+    changePassword: 'Changer le mot de passe',
+    currentPassword: 'Mot de passe actuel',
+    newPassword: 'Nouveau mot de passe',
+    repeatNewPassword: 'Répéter le nouveau mot de passe',
+    sessionsHint: 'Le changer met fin à la session sur vos autres appareils.',
+    changed: 'Mot de passe changé.',
+  },
+
   charges: {
     vehicleFirst: (link) => (
       <>Pour enregistrer des recharges, {link('ajoutez d’abord votre véhicule')}.</>
@@ -189,6 +199,10 @@ export const fr: Messages = {
     registrationClosed: 'La création de nouveaux comptes est désactivée.',
     invalidUsername:
       'Le nom d’utilisateur ne peut contenir que des lettres, des chiffres et les symboles . _ - @ +, avec au moins 3 caractères.',
+    differentNewPasswords: 'Les nouveaux mots de passe ne sont pas identiques.',
+    wrongCurrentPassword: 'Le mot de passe actuel est incorrect.',
+    invalidNewPassword: 'Le nouveau mot de passe doit comporter entre 8 et 200 caractères.',
+    changePassword: 'Impossible de changer le mot de passe.',
     loadCharges: 'Impossible de charger les recharges.',
     saveCharge: 'Impossible d’enregistrer la recharge.',
     removeCharge: 'Impossible de supprimer la recharge.',

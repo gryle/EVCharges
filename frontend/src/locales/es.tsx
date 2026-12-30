@@ -44,6 +44,16 @@ export const es: Messages = {
     wantsAccount: 'Crear una cuenta nueva',
   },
 
+  account: {
+    title: 'Mi cuenta',
+    changePassword: 'Cambiar contraseña',
+    currentPassword: 'Contraseña actual',
+    newPassword: 'Contraseña nueva',
+    repeatNewPassword: 'Repetir contraseña nueva',
+    sessionsHint: 'Al cambiarla, la sesión se cierra en los demás dispositivos.',
+    changed: 'Contraseña cambiada.',
+  },
+
   charges: {
     vehicleFirst: (link) => <>Para registrar recargas, {link('añade primero tu vehículo')}.</>,
     listLabel: 'Lista de recargas',
@@ -187,6 +197,10 @@ export const es: Messages = {
     registrationClosed: 'La creación de nuevos usuarios está desactivada.',
     invalidUsername:
       'El usuario solo puede tener letras, números y los símbolos . _ - @ +, con al menos 3 caracteres.',
+    differentNewPasswords: 'Las contraseñas nuevas no coinciden.',
+    wrongCurrentPassword: 'La contraseña actual es incorrecta.',
+    invalidNewPassword: 'La contraseña nueva debe tener entre 8 y 200 caracteres.',
+    changePassword: 'No se ha podido cambiar la contraseña.',
     loadCharges: 'No se han podido cargar las recargas.',
     saveCharge: 'No se ha podido guardar la recarga.',
     removeCharge: 'No se ha podido eliminar la recarga.',
