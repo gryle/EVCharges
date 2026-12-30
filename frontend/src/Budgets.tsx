@@ -8,18 +8,19 @@ import {
   type Budget,
   type BudgetInput,
 } from './api'
-import { currentMonth, formatCost, formatMonth } from './format'
+import { currentMonth } from './format'
+import { useI18n, type ErrorKey } from './i18n'
 import { MonthFields } from './MonthFields'
 
 export function Budgets() {
+  const { t, formatCost, formatMonth } = useI18n()
   const [budgets, setBudgets] = useState<Budget[] | null>(null)
   const [cards, setCards] = useState<string[]>([])
   const [editing, setEditing] = useState<Budget | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
 
   const load = useCallback(
-    () =>
-      listBudgets().then(setBudgets, () => setError('Não foi possível carregar os plafonds.')),
+    () => listBudgets().then(setBudgets, () => setError('loadBudgets')),
     [],
   )
 
@@ -33,14 +34,12 @@ export function Budgets() {
   }, [load])
 
   async function save(budget: BudgetInput) {
-    setError('')
+    setError(null)
     try {
       await saveBudget(budget, editing?.id)
     } catch (failure) {
       setError(
-        failure instanceof ApiError && failure.status === 409
-          ? 'Este cartão já tem um plafond a partir desse mês. Edita o que já existe.'
-          : 'Não foi possível guardar o plafond.',
+        failure instanceof ApiError && failure.status === 409 ? 'budgetExists' : 'saveBudget',
       )
       return false
     }
@@ -50,13 +49,13 @@ export function Budgets() {
   }
 
   async function remove(budget: Budget) {
-    const description = `${budget.ceme_card} desde ${formatMonth(budget.start_month)}`
-    if (!window.confirm(`Apagar o plafond de ${description}?`)) return
-    setError('')
+    const question = t.budgets.confirmRemove(budget.ceme_card, formatMonth(budget.start_month))
+    if (!window.confirm(question)) return
+    setError(null)
     try {
       await deleteBudget(budget.id)
     } catch {
-      setError('Não foi possível apagar o plafond.')
+      setError('removeBudget')
       return
     }
     if (editing?.id === budget.id) setEditing(null)
@@ -65,7 +64,7 @@ export function Budgets() {
 
   return (
     <main>
-      <h1>Plafonds</h1>
+      <h1>{t.pages.budgets}</h1>
       <BudgetForm
         key={editing?.id ?? 'new'}
         cards={cards}
@@ -75,20 +74,20 @@ export function Budgets() {
       />
       {error && (
         <p className="error" role="alert">
-          {error}
+          {t.errors[error]}
         </p>
       )}
-      {budgets?.length === 0 && <p className="empty">Ainda não há plafonds configurados.</p>}
+      {budgets?.length === 0 && <p className="empty">{t.budgets.empty}</p>}
       <ul className="charges">
         {budgets?.map((budget) => (
           <li key={budget.id} className="card">
             <div className="details">
               <strong>{budget.ceme_card}</strong>
-              <span>Desde {formatMonth(budget.start_month)}</span>
+              <span>{t.budgets.since(formatMonth(budget.start_month))}</span>
             </div>
             <div className="amounts">
               <strong>{formatCost(budget.monthly_amount)}</strong>
-              <span>por mês</span>
+              <span>{t.budgets.perMonth}</span>
             </div>
             <div className="actions">
               <button
@@ -97,9 +96,9 @@ export function Budgets() {
                   window.scrollTo({ top: 0 })
                 }}
               >
-                Editar
+                {t.edit}
               </button>
-              <button onClick={() => remove(budget)}>Apagar</button>
+              <button onClick={() => remove(budget)}>{t.remove}</button>
             </div>
           </li>
         ))}
@@ -116,8 +115,9 @@ interface FormProps {
 }
 
 function BudgetForm({ cards, editing, onSave, onCancel }: FormProps) {
+  const { t, formatInput } = useI18n()
   const [card, setCard] = useState(editing?.ceme_card ?? '')
-  const [amount, setAmount] = useState(editing?.monthly_amount.replace('.', ',') ?? '')
+  const [amount, setAmount] = useState(editing ? formatInput(editing.monthly_amount) : '')
   const [month, setMonth] = useState(editing?.start_month ?? currentMonth())
   const [saving, setSaving] = useState(false)
 
@@ -138,10 +138,10 @@ function BudgetForm({ cards, editing, onSave, onCancel }: FormProps) {
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>{editing ? 'Editar plafond' : 'Novo plafond'}</h2>
+      <h2>{editing ? t.budgets.editTitle : t.budgets.newTitle}</h2>
       <div className="fields">
         <label>
-          Cartão CEME
+          {t.cemeCard}
           <input
             required
             pattern=".*\S.*"
@@ -152,18 +152,18 @@ function BudgetForm({ cards, editing, onSave, onCancel }: FormProps) {
           />
         </label>
         <label>
-          Valor mensal (€)
+          {t.budgets.monthlyAmount}
           <input
             inputMode="decimal"
             required
             pattern="\s*\d{1,6}([.,]\d{1,2})?\s*"
-            title="Valor em euros, até 2 casas decimais"
-            placeholder="0,00"
+            title={t.amountHint}
+            placeholder={formatInput('0.00')}
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
         </label>
-        <MonthFields label="A partir de" value={month} onChange={setMonth} />
+        <MonthFields label={t.budgets.from} value={month} onChange={setMonth} />
       </div>
       <datalist id="budget-cards">
         {cards.map((option) => (
@@ -171,17 +171,15 @@ function BudgetForm({ cards, editing, onSave, onCancel }: FormProps) {
         ))}
       </datalist>
       <p className="hint">
-        O valor renova todos os meses. O que sobra transita para o mês seguinte e o que exceder é
-        descontado. Para mudar o valor sem alterar os meses anteriores, cria um novo plafond para
-        o mesmo cartão a partir do mês da mudança.
+        {t.budgets.hint}
       </p>
       <div className="actions">
         <button className="primary" disabled={saving}>
-          {editing ? 'Guardar alterações' : 'Adicionar'}
+          {editing ? t.saveChanges : t.add}
         </button>
         {editing && (
           <button type="button" onClick={onCancel}>
-            Cancelar
+            {t.cancel}
           </button>
         )}
       </div>

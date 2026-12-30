@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { assignVehicle, type Vehicle } from './api'
+import { useI18n, type ErrorKey } from './i18n'
 import { defaultVehicle, VehicleSelect } from './VehicleSelect'
 
 interface Props {
@@ -10,32 +11,29 @@ interface Props {
 
 /** For the charges registered before there were vehicles. */
 export function AssignVehicle({ count, vehicles, onAssigned }: Props) {
+  const { t } = useI18n()
   const [vehicle, setVehicle] = useState(defaultVehicle(vehicles))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setError('')
+    setError(null)
     setBusy(true)
     try {
       await assignVehicle(Number(vehicle))
       onAssigned()
     } catch {
-      setError('Não foi possível associar o veículo.')
+      setError('assignVehicle')
     }
     setBusy(false)
   }
 
   return (
     <form className="card assign" onSubmit={submit}>
-      <h2>
-        {count === 1
-          ? '1 carregamento sem veículo'
-          : `${count.toLocaleString('pt-PT')} carregamentos sem veículo`}
-      </h2>
+      <h2>{t.assign.title(count)}</h2>
       <VehicleSelect
-        label="Veículo a associar"
+        label={t.assign.vehicle}
         vehicles={vehicles}
         value={vehicle}
         required
@@ -43,15 +41,15 @@ export function AssignVehicle({ count, vehicles, onAssigned }: Props) {
       />
       {error && (
         <p className="error" role="alert">
-          {error}
+          {t.errors[error]}
         </p>
       )}
       <div className="actions">
         <button className="primary" disabled={busy}>
-          Associar a todos
+          {t.assign.submit}
         </button>
       </div>
-      <p className="hint">Se foram de veículos diferentes, edita antes cada carregamento.</p>
+      <p className="hint">{t.assign.hint}</p>
     </form>
   )
 }

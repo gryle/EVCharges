@@ -3,7 +3,7 @@ import datetime
 import re
 import unicodedata
 from decimal import Decimal
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -246,9 +246,37 @@ class ChargeQuery(ChargeFilters):
     offset: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
 
 
+class Problem(BaseModel):
+    """What is wrong with an imported file, as a code that the frontend translates."""
+
+    code: Literal[
+        # The field of a row that is missing or invalid.
+        "vehicle_id",
+        "date",
+        "kwh",
+        "cost",
+        "location",
+        "network",
+        "ceme_card",
+        "comments",
+        # Other problems of a row.
+        "ceme_card_network",
+        "extra_columns",
+        # Problems of the whole file.
+        "quotes",
+        "empty",
+        "only_header",
+        "not_text",
+        "unknown_column",
+        "repeated_column",
+        "missing_columns",
+    ]
+    columns: str = ""  # the names of the columns, in the last three
+
+
 class RowError(BaseModel):
     line: int
-    message: str
+    problems: list[Problem]
 
 
 class ImportReport(BaseModel):

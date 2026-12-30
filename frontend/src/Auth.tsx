@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ApiError, getAuthStatus, login, logout, register, SESSION_ENDED, type AuthStatus } from './api'
+import { useI18n, type ErrorKey } from './i18n'
+import { LanguageSelect } from './LanguageSelect'
 import { Shell } from './Shell'
 
 /** Shows the application only to a logged in user; without any users, asks for the first one. */
 export function Auth() {
+  const { t } = useI18n()
   const [status, setStatus] = useState<AuthStatus | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
 
   const load = useCallback(
     () =>
       getAuthStatus().then(
         (result) => {
           setStatus(result)
-          setError('')
+          setError(null)
         },
-        () => setError('Não foi possível contactar o servidor.'),
+        () => setError('server'),
       ),
     [],
   )
@@ -29,7 +32,7 @@ export function Auth() {
     try {
       await logout()
     } catch {
-      setError('Não foi possível terminar a sessão.')
+      setError('logout')
       return
     }
     await load()
@@ -39,7 +42,7 @@ export function Auth() {
     <>
       {error && (
         <p className="error notice" role="alert">
-          {error} {!status && <button onClick={load}>Tentar outra vez</button>}
+          {t.errors[error]} {!status && <button onClick={load}>{t.retry}</button>}
         </p>
       )}
       {status?.user && (
@@ -56,19 +59,20 @@ interface FormProps {
 }
 
 function AccessForm({ status, onEntered }: FormProps) {
+  const { t } = useI18n()
   const [wantsAccount, setWantsAccount] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
   const [busy, setBusy] = useState(false)
   const registering = status.setup_required || (wantsAccount && status.registration_open)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    setError('')
+    setError(null)
     if (registering && password !== confirmation) {
-      setError('As passwords não são iguais.')
+      setError('differentPasswords')
       return
     }
     setBusy(true)
@@ -83,18 +87,20 @@ function AccessForm({ status, onEntered }: FormProps) {
 
   return (
     <main className="access">
-      <h1>EVCharges</h1>
+      <header>
+        <h1>EVCharges</h1>
+        <LanguageSelect />
+      </header>
       <form className="card" onSubmit={submit}>
-        <h2>{registering ? 'Criar conta' : 'Entrar'}</h2>
+        <h2>{registering ? t.auth.register : t.auth.login}</h2>
         {status.setup_required && (
           <p className="hint">
-            Ainda não há utilizadores. Cria o primeiro para começar; os carregamentos e plafonds que
-            já existam ficam nesta conta.
+            {t.auth.firstUserHint}
           </p>
         )}
         <div className="fields">
           <label>
-            Utilizador
+            {t.auth.username}
             <input
               required
               minLength={registering ? 3 : undefined}
@@ -107,7 +113,7 @@ function AccessForm({ status, onEntered }: FormProps) {
             />
           </label>
           <label>
-            Password
+            {t.auth.password}
             <input
               type="password"
               required
@@ -120,7 +126,7 @@ function AccessForm({ status, onEntered }: FormProps) {
           </label>
           {registering && (
             <label>
-              Repetir password
+              {t.auth.repeatPassword}
               <input
                 type="password"
                 required
@@ -131,25 +137,25 @@ function AccessForm({ status, onEntered }: FormProps) {
             </label>
           )}
         </div>
-        {registering && <p className="hint">A password tem de ter pelo menos 8 caracteres.</p>}
+        {registering && <p className="hint">{t.auth.passwordHint}</p>}
         {error && (
           <p className="error" role="alert">
-            {error}
+            {t.errors[error]}
           </p>
         )}
         <div className="actions">
           <button className="primary" disabled={busy}>
-            {registering ? 'Criar conta' : 'Entrar'}
+            {registering ? t.auth.register : t.auth.login}
           </button>
           {!status.setup_required && status.registration_open && (
             <button
               type="button"
               onClick={() => {
                 setWantsAccount(!registering)
-                setError('')
+                setError(null)
               }}
             >
-              {registering ? 'Já tenho conta' : 'Criar uma conta nova'}
+              {registering ? t.auth.wantsLogin : t.auth.wantsAccount}
             </button>
           )}
         </div>
@@ -158,17 +164,13 @@ function AccessForm({ status, onEntered }: FormProps) {
   )
 }
 
-function describe(failure: unknown, registering: boolean) {
+function describe(failure: unknown, registering: boolean): ErrorKey {
   const status = failure instanceof ApiError ? failure.status : 0
   if (!registering) {
-    return status === 401 || status === 422
-      ? 'Utilizador ou password errados.'
-      : 'Não foi possível entrar.'
+    return status === 401 || status === 422 ? 'wrongCredentials' : 'login'
   }
-  if (status === 409) return 'Este utilizador já existe.'
-  if (status === 403) return 'A criação de novos utilizadores está desligada.'
-  if (status === 422) {
-    return 'O utilizador só pode ter letras, números e os símbolos . _ - @ +, com pelo menos 3 caracteres.'
-  }
-  return 'Não foi possível criar a conta.'
+  if (status === 409) return 'usernameTaken'
+  if (status === 403) return 'registrationClosed'
+  if (status === 422) return 'invalidUsername'
+  return 'register'
 }

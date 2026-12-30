@@ -115,10 +115,30 @@ export class ApiError extends Error {
   }
 }
 
+// The same codes as Problem in backend/app/schemas.py.
+export type ProblemCode =
+  | 'vehicle_id'
+  | 'date'
+  | 'kwh'
+  | 'cost'
+  | 'location'
+  | 'network'
+  | 'ceme_card'
+  | 'comments'
+  | 'ceme_card_network'
+  | 'extra_columns'
+  | 'quotes'
+  | 'empty'
+  | 'only_header'
+  | 'not_text'
+  | 'unknown_column'
+  | 'repeated_column'
+  | 'missing_columns'
+
 export interface ImportReport {
   new: number
   duplicates: number
-  errors: { line: number; message: string }[]
+  errors: { line: number; problems: { code: ProblemCode; columns: string }[] }[]
 }
 
 // Sent to the window when the server no longer accepts the session.

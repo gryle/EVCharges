@@ -136,30 +136,29 @@ def test_one_bad_row_imports_nothing(client):
     assert response.status_code == 422
     first, second = response.json()["errors"]
     assert first["line"] == 3
-    for expected in ("data inválida", "kWh", "custo", "local"):
-        assert expected in first["message"]
-    assert second == {"line": 4, "message": "O cartão CEME só se aplica à rede Mobi.e"}
+    assert [problem["code"] for problem in first["problems"]] == ["date", "kwh", "cost", "location"]
+    assert second == {"line": 4, "problems": [{"code": "ceme_card_network", "columns": ""}]}
     assert charges() == []
 
 
 @pytest.mark.parametrize(
-    ("text", "message"),
+    ("text", "code", "columns"),
     [
-        ("", "vazio"),
-        (HEADER, "só tem o cabeçalho"),
-        (ROW, "coluna desconhecida"),
-        ("data;kwh;custo;local\n", "faltam colunas no cabeçalho: rede"),
-        ("data;data;kwh;custo;local;rede\n", "coluna repetida"),
-        (HEADER + '2026-12-20;1;1;"Lisboa;Tesla;\n', "aspas"),
-        ("data,kwh,custo,local,rede\n2026-12-20,32,45,12.98,Lisboa,Tesla\n", "mais colunas"),
-        (b"PK\x03\x04\x00\x00", "não é um CSV"),
+        ("", "empty", ""),
+        (HEADER, "only_header", ""),
+        (ROW, "unknown_column", "2026-12-20"),
+        ("data;kwh;custo;local\n", "missing_columns", "rede"),
+        ("data;data;kwh;custo;local;rede\n", "repeated_column", "data"),
+        (HEADER + '2026-12-20;1;1;"Lisboa;Tesla;\n', "quotes", ""),
+        ("data,kwh,custo,local,rede\n2026-12-20,32,45,12.98,Lisboa,Tesla\n", "extra_columns", ""),
+        (b"PK\x03\x04\x00\x00", "not_text", ""),
     ],
 )
-def test_unusable_file(client, text, message):
+def test_unusable_file(client, text, code, columns):
     response = send(client, text, dry_run=True)
     assert response.status_code == 200
     [error] = response.json()["errors"]
-    assert message in error["message"]
+    assert error["problems"] == [{"code": code, "columns": columns}]
 
 
 def test_thousands_of_rows(client):
@@ -187,7 +186,7 @@ def test_row_without_a_known_vehicle_is_an_error(client, other):
     text = PLATE_HEADER + with_plate("") + with_plate("CC-11-DD") + with_plate("AA-00-BB")
     errors = send(client, text, vehicle_id=None).json()["errors"]
     assert [error["line"] for error in errors] == [2, 3]
-    assert "matrícula" in errors[0]["message"]
+    assert errors[0]["problems"] == [{"code": "vehicle_id", "columns": ""}]
     assert send(client, HEADER + ROW, vehicle_id=2).status_code == 422
     assert charges() == []
 

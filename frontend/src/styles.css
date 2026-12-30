@@ -407,3 +407,15 @@ main > .card a {
 form + .charges {
   margin-top: 1rem;
 }
+
+.access header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.access h1 {
+  margin: 0;
+}

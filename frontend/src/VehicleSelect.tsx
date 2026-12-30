@@ -1,4 +1,5 @@
 import type { Vehicle } from './api'
+import { useI18n } from './i18n'
 
 export const describeVehicle = ({ brand, model, plate }: Vehicle) => `${brand} ${model} · ${plate}`
 
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function VehicleSelect({ label, vehicles, value, required, disabled, onChange }: Props) {
+  const { t } = useI18n()
   return (
     <label>
       {label}
@@ -25,7 +27,7 @@ export function VehicleSelect({ label, vehicles, value, required, disabled, onCh
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">Escolher…</option>
+        <option value="">{t.choose}</option>
         {vehicles.map((vehicle) => (
           <option key={vehicle.id} value={vehicle.id}>
             {describeVehicle(vehicle)}

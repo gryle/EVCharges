@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { getStats, listOptions, type ChargeFilters, type ChargeOptions, type Stats } from './api'
 import { ChargeFilterBar, NO_FILTERS } from './ChargeFilterBar'
-import { formatCost, formatCostPerKwh, formatMonth, formatNumber, formatShortMonth } from './format'
+import { useI18n, type ErrorKey } from './i18n'
 import { Pages } from './Pages'
 
 const NONE = '—'
 const MONTHS_PER_PAGE = 12
 
 export function Dashboard() {
+  const { t } = useI18n()
   const [filters, setFilters] = useState(NO_FILTERS)
   const [options, setOptions] = useState<ChargeOptions>({
     months: [],
@@ -19,10 +20,10 @@ export function Dashboard() {
   // The filters are kept with their statistics, since newer ones may still be loading.
   const [answer, setAnswer] = useState<{ filters: ChargeFilters; stats: Stats } | null>(null)
   const [page, setPage] = useState(0)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ErrorKey | null>(null)
 
   useEffect(() => {
-    listOptions().then(setOptions, () => setError('Não foi possível carregar os filtros.'))
+    listOptions().then(setOptions, () => setError('loadFilters'))
   }, [])
 
   useEffect(() => {
@@ -32,12 +33,12 @@ export function Dashboard() {
       (stats) => {
         if (!current) return
         setAnswer({ filters, stats })
-        setError('')
+        setError(null)
       },
       () => {
         if (!current) return
         setAnswer(null)
-        setError('Não foi possível carregar as estatísticas.')
+        setError('loadStats')
       },
     )
     return () => {
@@ -47,7 +48,7 @@ export function Dashboard() {
 
   return (
     <main>
-      <h1>Dashboard</h1>
+      <h1>{t.pages.dashboard}</h1>
       <ChargeFilterBar
         filters={filters}
         options={options}
@@ -58,7 +59,7 @@ export function Dashboard() {
       />
       {error && (
         <p className="error" role="alert">
-          {error}
+          {t.errors[error]}
         </p>
       )}
       {answer && <Results {...answer} page={page} onPage={setPage} />}
@@ -74,19 +75,25 @@ interface ResultsProps {
 }
 
 function Results({ filters, stats, page, onPage }: ResultsProps) {
+  const { t, formatCost, formatCostPerKwh, formatMonth, formatNumber, formatShortMonth } = useI18n()
   // Over all pages, so that the bars can be compared between them.
   const highestCost = Math.max(...stats.months.map(({ cost }) => Number(cost)))
 
   const tiles = [
     ['kWh', formatNumber(stats.kwh)],
-    ['Custo', formatCost(stats.cost)],
-    ['Plafond remanescente', stats.budget_remaining && formatCost(stats.budget_remaining)],
+    [t.dashboard.cost, formatCost(stats.cost)],
+    [t.dashboard.budgetRemaining, stats.budget_remaining && formatCost(stats.budget_remaining)],
     // Without a month it would be the same as the next one.
     ...(filters.month
-      ? [['Custo/kWh no mês', stats.cost_per_kwh && formatCostPerKwh(stats.cost_per_kwh)]]
+      ? [
+          [
+            t.dashboard.monthCostPerKwh,
+            stats.cost_per_kwh && formatCostPerKwh(stats.cost_per_kwh),
+          ],
+        ]
       : []),
     [
-      'Custo/kWh desde sempre',
+      t.dashboard.allTimeCostPerKwh,
       stats.all_time_cost_per_kwh && formatCostPerKwh(stats.all_time_cost_per_kwh),
     ],
   ]
@@ -104,51 +111,53 @@ function Results({ filters, stats, page, onPage }: ResultsProps) {
 
       {stats.budgets.length > 0 && (
         <section className="stats-section">
-          <h2>Plafonds em {formatMonth(stats.budget_month)}</h2>
+          <h2>{t.dashboard.budgetsIn(formatMonth(stats.budget_month))}</h2>
           <ul className="charges">
             {stats.budgets.map((budget) => (
               <li key={budget.ceme_card} className="card">
                 <div className="details">
                   <strong>{budget.ceme_card}</strong>
                   <span>
-                    {formatCost(budget.monthly_amount)} do mês{' '}
+                    {t.dashboard.ofTheMonth(formatCost(budget.monthly_amount))}{' '}
                     {Number(budget.carried_over) < 0
-                      ? `− ${formatCost(budget.carried_over.slice(1))} de excesso anterior`
-                      : `+ ${formatCost(budget.carried_over)} transitados`}{' '}
-                    − {formatCost(budget.spent)} gastos
+                      ? `− ${t.dashboard.earlierExcess(formatCost(budget.carried_over.slice(1)))}`
+                      : `+ ${t.dashboard.carriedOver(formatCost(budget.carried_over))}`}{' '}
+                    − {t.dashboard.spent(formatCost(budget.spent))}
                   </span>
                 </div>
                 <div className="amounts">
                   <strong>{formatCost(budget.remaining)}</strong>
                   {Number(budget.remaining) < 0 ? (
-                    <span className="error">a descontar no mês seguinte</span>
+                    <span className="error">{t.dashboard.deductedNextMonth}</span>
                   ) : (
-                    <span>por gastar</span>
+                    <span>{t.dashboard.leftToSpend}</span>
                   )}
                 </div>
               </li>
             ))}
           </ul>
           {filters.location && (
-            <p className="hint">
-              O plafond é do cartão, por isso conta os carregamentos de todos os locais.
-            </p>
+            <p className="hint">{t.dashboard.locationHint}</p>
           )}
         </section>
       )}
 
       <section className="stats-section">
-        <h2>{filters.month ? `12 meses até ${formatMonth(filters.month)}` : 'Todos os meses'}</h2>
+        <h2>
+          {filters.month
+            ? t.dashboard.monthsUntil(formatMonth(filters.month))
+            : t.dashboard.allMonths}
+        </h2>
         <div className="card table">
           <table>
             <thead>
               <tr>
-                <th scope="col">Mês</th>
+                <th scope="col">{t.dashboard.month}</th>
                 <th scope="col">kWh</th>
-                <th scope="col">Custo</th>
+                <th scope="col">{t.dashboard.cost}</th>
                 <td className="bar" />
-                <th scope="col">Custo/kWh</th>
-                <th scope="col">Plafond por gastar</th>
+                <th scope="col">{t.dashboard.costPerKwh}</th>
+                <th scope="col">{t.dashboard.budgetLeft}</th>
               </tr>
             </thead>
             <tbody>
